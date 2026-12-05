@@ -43,7 +43,7 @@ class _ResultadoViewState extends State<ResultadoView> {
             Text(dinero(cot.costo), style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text([
-              if (p.piesLineales > 0) '${numero(p.piesLineales)} ft lineales',
+              if (cot.piesLineales > 0) '${numero(cot.piesLineales)} ft lineales',
               if (cot.costoPorPie != null) '${dinero(cot.costoPorPie!)} por ft',
               '${numero(r.horasProduccion)} h de producción',
               if (p.incluirInstalacion) '${numero(r.horasInstalacion)} h de instalación',
@@ -51,13 +51,13 @@ class _ResultadoViewState extends State<ResultadoView> {
           ]),
         ),
       ),
-      if (r.avisos.isNotEmpty || cot.desglose.notas.isNotEmpty || cot.extras.notas.isNotEmpty)
+      if (cot.avisosMuros.isNotEmpty || r.avisos.isNotEmpty || cot.desglose.notas.isNotEmpty || cot.extras.notas.isNotEmpty)
         Card(
           color: cs.tertiaryContainer,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final n in {...r.avisos, ...cot.desglose.notas, ...cot.extras.notas}) Text('• $n'),
+              for (final n in {...cot.avisosMuros, ...r.avisos, ...cot.desglose.notas, ...cot.extras.notas}) Text('• $n'),
             ]),
           ),
         ),

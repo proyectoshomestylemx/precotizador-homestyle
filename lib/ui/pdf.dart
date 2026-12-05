@@ -69,7 +69,7 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
       fila('Instalación', p.incluirInstalacion ? 'Incluida (${p.ciudad})' : 'No incluida'),
       pw.SizedBox(height: 10),
       pw.Text('Alcance', style: h),
-      for (final t in p.tramos) pw.Bullet(text: descTramo(t)),
+      for (final t in p.tramosEfectivos(m)) pw.Bullet(text: descTramo(t)),
       for (final a in p.accesorios) pw.Bullet(text: '${a.tipo} ${a.modelo} × ${numero(a.cant)}'),
       for (final x in cot.extras.cubierta.take(1)) pw.Bullet(text: x.concepto.split(' · ').first),
       for (final x in cot.extras.partidas.where((x) => x.clave != 'mermaExtras'))

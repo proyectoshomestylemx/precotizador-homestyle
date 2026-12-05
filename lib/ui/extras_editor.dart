@@ -76,8 +76,9 @@ class ExtrasEditor extends StatelessWidget {
       filaCampos([
         desplegable<String>('Material', cubiertas.containsKey(c.tipo) ? c.tipo : 'ninguna', cubiertas, (v) => onCambio(() {
               c.tipo = v;
-              if (v != 'ninguna' && c.tramos.isEmpty && proyecto.piesInferiores > 0) {
-                c.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(proyecto.piesInferiores.toStringAsFixed(2))));
+              final pi = proyecto.piesInferiores(modelo);
+              if (v != 'ninguna' && c.tramos.isEmpty && pi > 0) {
+                c.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
               }
             })),
         if (c.tipo != 'ninguna')

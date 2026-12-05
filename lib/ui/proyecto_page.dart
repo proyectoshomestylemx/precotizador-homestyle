@@ -5,6 +5,8 @@ import '../datos/repositorio.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
 import 'extras_editor.dart';
+import 'muro_dialog.dart';
+import '../motor/muros.dart';
 import 'formato.dart';
 import 'pdf.dart';
 import 'resultado.dart';
@@ -179,7 +181,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
               child: ChoiceChip(
                 label: Text(k.nombre),
                 selected: p.paquete == k.id,
-                onSelected: (_) => _cambio(() => aplicarPaquete(p, k)),
+                onSelected: (_) => _cambio(() => aplicarPaquete(m, p, k)),
               ),
             ),
         ]),
@@ -190,11 +192,32 @@ class _ProyectoPageState extends State<ProyectoPage> {
       _seccion('Acabado del proyecto', [
         AcabadoEditor(modelo: m, acabado: p.acabado, onChanged: (a) => _cambio(() => p.acabado = a)),
       ]),
-      _seccion('Tramos y piezas', [
+      _seccion('Muros', [
+        if (p.muros.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Captura cada muro con su medida total y marca qué hay en cada punta. La app resta esquinas, torres y huecos.'),
+          ),
+        for (var i = 0; i < p.muros.length; i++) _muroTile(i, cot),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Agregar muro'),
+            onPressed: () async {
+              final letra = String.fromCharCode(65 + p.muros.length % 26);
+              final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra'), p.acabado);
+              if (r != null) _cambio(() => p.muros.add(r));
+            },
+          ),
+        ),
+      ]),
+      _seccion('Isla y piezas sueltas', [
         if (p.tramos.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Agrega los tramos del proyecto. Mide solo la gabinetería efectiva (sin huecos).'),
+            child: Text('Isla, torres que no van en un muro, paneles y piezas del catálogo. '
+                'También puedes capturar tramos netos si lo prefieres.'),
           ),
         ReorderableListView(
           shrinkWrap: true,
@@ -251,6 +274,47 @@ class _ProyectoPageState extends State<ProyectoPage> {
       ]),
       const SizedBox(height: 24),
     ]);
+  }
+
+  Widget _muroTile(int i, Cotizacion cot) {
+    final x = p.muros[i];
+    final m = widget.repo.modelo;
+    final costo = cot.resultado.partidas.where((y) => y.origen.startsWith('${x.nombre} · ')).fold(0.0, (a, y) => a + y.materiales);
+    return Card(
+      child: InkWell(
+        onTap: () async {
+          final r = await editarMuro(context, m, x, p.acabado);
+          if (r != null) _cambio(() => p.muros[i] = r);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 4, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              const Icon(Icons.straighten),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(x.nombre, style: Theme.of(context).textTheme.titleMedium),
+                  Text('${piesPulgadas(x.largo)} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
+                ]),
+              ),
+              PopupMenuButton<String>(
+                onSelected: (v) => _cambio(() {
+                  if (v == 'borrar') p.muros.removeAt(i);
+                  if (v == 'duplicar') p.muros.insert(i + 1, Muro.fromJson(x.toJson())..nombre = '${x.nombre} (copia)');
+                }),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
+                  PopupMenuItem(value: 'borrar', child: Text('Borrar')),
+                ],
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Padding(padding: const EdgeInsets.only(right: 10), child: CintaMuro(modelo: m, muro: x)),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _tramoTile(int i, Cotizacion cot) {

@@ -80,7 +80,7 @@ class _InicioPageState extends State<InicioPage> {
       child: ListTile(
         title: Text(p.nombre.isEmpty ? 'Sin nombre' : p.nombre),
         subtitle: Text('${p.cliente.isEmpty ? '' : '${p.cliente} · '}${p.producto} · ${fecha(p.fecha)} · '
-            '${numero(p.piesLineales)} ft'),
+            '${numero(c.piesLineales)} ft'),
         trailing: Text(dinero(c.costo), style: const TextStyle(fontWeight: FontWeight.bold)),
         onTap: () => _abrir(p),
         onLongPress: () async {

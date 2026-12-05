@@ -28,7 +28,7 @@ void main() {
           Tramo(tipo: TipoTramo.superior, nombre: 'B', largoPulg: 132, alto: 36, fondo: 12),
           Tramo(tipo: TipoTramo.isla, nombre: 'C', largoPulg: 96),
         ];
-      aplicarPaquete(p, paquetes(m).firstWhere((k) => k.id == 'platino'));
+      aplicarPaquete(m, p, paquetes(m).firstWhere((k) => k.id == 'platino'));
       p.extras
         ..backsplash = 'vesto'
         ..backsplashPie2 = 30

@@ -1,6 +1,7 @@
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
 import '../motor/extras.dart';
+import '../motor/muros.dart';
 import '../motor/tramos.dart';
 
 class AccesorioElegido {
@@ -27,6 +28,7 @@ class Proyecto {
   String sistemaBisagras;
   bool incluirInstalacion;
   double? horasDiseno;
+  List<Muro> muros;
   List<Tramo> tramos;
   List<AccesorioElegido> accesorios;
   Cubierta cubierta;
@@ -51,6 +53,7 @@ class Proyecto {
     this.sistemaBisagras = 'Estándar',
     this.incluirInstalacion = true,
     this.horasDiseno,
+    List<Muro>? muros,
     List<Tramo>? tramos,
     List<AccesorioElegido>? accesorios,
     Cubierta? cubierta,
@@ -60,6 +63,7 @@ class Proyecto {
     this.descuento = 0,
     this.tasaIva = 0.08,
   })  : fecha = fecha ?? DateTime.now(),
+        muros = muros ?? [],
         tramos = tramos ?? [],
         accesorios = accesorios ?? [],
         cubierta = cubierta ?? Cubierta(),
@@ -92,6 +96,7 @@ class Proyecto {
         'sistemaBisagras': sistemaBisagras,
         'incluirInstalacion': incluirInstalacion,
         'horasDiseno': horasDiseno,
+        'muros': muros.map((x) => x.toJson()).toList(),
         'tramos': tramos.map((t) => t.toJson()).toList(),
         'accesorios': accesorios.map((a) => a.toJson()).toList(),
         'cubierta': cubierta.toJson(),
@@ -120,6 +125,7 @@ class Proyecto {
       sistemaBisagras: j['sistemaBisagras'] ?? 'Estándar',
       incluirInstalacion: j['incluirInstalacion'] ?? true,
       horasDiseno: (j['horasDiseno'] as num?)?.toDouble(),
+      muros: ((j['muros'] ?? []) as List).map((e) => Muro.fromJson(e)).toList(),
       tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
       accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
       cubierta: Cubierta.fromJson(j['cubierta']),
@@ -131,14 +137,19 @@ class Proyecto {
     );
   }
 
-  double get piesInferiores => tramos
+  /// Tramos de los muros (ya con las restas) más los tramos y piezas sueltas.
+  List<Tramo> tramosEfectivos(Modelo m) => [for (final x in muros) ...x.tramos(m), ...tramos];
+
+  double piesInferiores(Modelo m) => tramosEfectivos(m)
       .where((t) => t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla)
       .fold(0.0, (a, t) => a + t.largoPies);
 
   /// Pies lineales de referencia: el mayor entre inferiores+isla y superiores.
-  double get piesLineales {
-    final sup = tramos.where((t) => t.tipo == TipoTramo.superior).fold(0.0, (a, t) => a + t.largoPies);
-    return piesInferiores > sup ? piesInferiores : sup;
+  double piesLineales(Modelo m) {
+    final te = tramosEfectivos(m);
+    final inf = te.where((t) => t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla).fold(0.0, (a, t) => a + t.largoPies);
+    final sup = te.where((t) => t.tipo == TipoTramo.superior).fold(0.0, (a, t) => a + t.largoPies);
+    return inf > sup ? inf : sup;
   }
 }
 
@@ -161,10 +172,13 @@ class Cotizacion {
   final ResultadoExtras extras;
   final List<Concepto> conceptos;
   final Precio precio;
-  Cotizacion(this.proyecto, this.desglose, this.resultado, this.extras, this.conceptos, this.precio);
+  final double piesLineales;
+  final List<String> avisosMuros;
+  Cotizacion(this.proyecto, this.desglose, this.resultado, this.extras, this.conceptos, this.precio, this.piesLineales,
+      this.avisosMuros);
 
   factory Cotizacion.calcular(Modelo m, Proyecto p) {
-    final d = Despiece(m).desglosar(p.tramos, p.acabado);
+    final d = Despiece(m).desglosar(p.tramosEfectivos(m), p.acabado);
     final acc = p.accesorios.fold(0.0, (a, x) => a + x.precio * x.cant);
     final r = Motor(m).calcular(
       gabinetes: d.gabinetes,
@@ -181,7 +195,7 @@ class Cotizacion {
     final linea = m.linea(p.acabado.linea);
     final hoja = linea == null ? null : m.precios['${linea.tipoPrecio} ${p.acabado.color}'];
     final ex = MotorExtras(m).calcular(p.extras, p.cubierta,
-        piesInferiores: p.piesInferiores, precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32);
+        piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32);
 
     final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty;
     final conceptos = <Concepto>[];
@@ -223,12 +237,14 @@ class Cotizacion {
         tasaIva: p.tasaIva,
         pagos: m.pagos,
       ),
+      p.piesLineales(m),
+      [for (final x in p.muros) ...x.avisos(m)],
     );
   }
 
   bool get vacia => conceptos.isEmpty && precio.ventaDirecta == 0;
   double get costo => precio.costo;
-  double? get costoPorPie => proyecto.piesLineales > 0 ? costo / proyecto.piesLineales : null;
+  double? get costoPorPie => piesLineales > 0 ? costo / piesLineales : null;
 }
 
 /// Paquetes de inicio del precotizador anterior, traducidos a líneas del Excel.
@@ -264,16 +280,21 @@ List<Paquete> paquetes(Modelo m) {
   return out;
 }
 
-void aplicarPaquete(Proyecto p, Paquete k) {
+void aplicarPaquete(Modelo m, Proyecto p, Paquete k) {
   p.paquete = k.id;
   p.acabado = k.acabado.copia();
   for (final t in p.tramos) {
     if (t.tipo != TipoTramo.panel) t.cierre = k.cierre;
     t.acabado = (t.tipo == TipoTramo.superior && k.superiores != null) ? k.superiores!.copia() : null;
   }
+  for (final x in p.muros) {
+    x.cierre = k.cierre;
+    x.acabadoSuperior = k.superiores?.copia();
+  }
   p.cubierta.tipo = k.cubierta;
-  if (p.cubierta.tramos.isEmpty && p.piesInferiores > 0) {
-    p.cubierta.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(p.piesInferiores.toStringAsFixed(2))));
+  final pi = p.piesInferiores(m);
+  if (p.cubierta.tramos.isEmpty && pi > 0) {
+    p.cubierta.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
   }
   p.extras.zoclo = k.zoclo;
 }
