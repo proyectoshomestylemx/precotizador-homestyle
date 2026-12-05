@@ -1,0 +1,95 @@
+# Precotizador HomeStyle
+
+App en Flutter (un solo código para Windows, Android, iPhone/iPad, Mac y web) que calcula
+el **costo total real** de un proyecto de gabinetería a partir de tramos en pies lineales.
+El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y RDC).
+
+## Cómo funciona
+
+1. Capturas tramos: muebles inferiores, superiores, isla, torres, paneles o piezas sueltas.
+2. La app divide cada tramo en módulos reales del catálogo del Excel (BA, DR, SB, W, PA…)
+   de hasta 36″. Ejemplo: 10 ft de inferiores = 4 × BA30.
+3. Cada módulo se costea igual que en el Excel (tableros, frentes, cantos, tornillería,
+   herrajes, jaladeras, consumibles, merma y horas de trabajo).
+4. El resumen suma mano de obra, diseño y ventas, maquinaria, servicios, instalación,
+   combustible, viáticos y 3 % de gastos administrativos.
+5. El resultado principal es el **costo total con margen 0 %**. Si quieres un precio, puedes
+   poner un margen; por ejemplo, "Normal (MSI)" = 105 %, que es lo que usa el Excel.
+
+## Verificación contra el Excel
+
+`test/motor_test.dart` compara la app con el Excel recalculado:
+
+| Prueba | Total de costos (Excel = App) |
+|---|---|
+| 4 × BA30, Arauco Acacia Arena, Mexicali | $11,038.73* |
+| Cocina Vesto Alaska, HandyHome, El Valle (9 tipos de pieza + panel) | $31,131.85 |
+| MDF HG ALVIC, jaladera integrada, Rumorosa (torres, GES, aventos) | $51,272.58 |
+| Melamina blanca, bisagras BLUM, Tijuana, ménsula | $17,093.46 |
+| Cocina en L con isla capturada por tramos | $39,081.67 |
+
+\* La plantilla del Excel trae un accesorio de clave 381 × 2, y la fila de accesorios se suma dos veces.
+Por eso el Excel en blanco muestra $11,449.70 para esta prueba. La app no agrega ese accesorio.
+
+## Reglas del Excel que se replican tal cual (no se corrigieron)
+
+- Usa siempre el **precio de proveedor más bajo** (columna S de PPP), porque el Excel compara
+  contra "Normal" y la única opción disponible es "Normal (MSI)".
+- La mano de obra directa del resumen usa el promedio de sueldos de producción × horas
+  redondeadas × 1.5. El precio por gabinete de la hoja COT usa otra fórmula; la app sigue el
+  resumen (RDC), que es el que llega a la cotización.
+- Las jaladeras sin precio en la lista (por ejemplo, algunos modelos HandyHome) cuentan como $0.
+  La app muestra un aviso.
+
+## Actualizar precios (el "modelo")
+
+Todos los datos que cambian viven en `assets/modelo.json`: precios, líneas y colores,
+catálogo, sueldos, ciudades, unidades y reglas.
+
+1. Actualiza el Excel como siempre.
+2. Ejecuta: `python herramientas/extraer_modelo.py "Cotizador 6.68.xlsm" modelo.json`
+   (requiere `pip install openpyxl`).
+3. En la app: botón de inventario (arriba a la derecha) → **Importar modelo (.json)**.
+   No hay que reinstalar nada. Para que también sea el modelo de fábrica de las apps nuevas,
+   reemplaza `assets/modelo.json` y vuelve a compilar.
+
+Si cambian las fórmulas del Excel, hay que ajustar `lib/motor/calculo.dart`.
+`herramientas/motor_referencia.py` es la misma lógica en Python, para comparar.
+
+## Compilar
+
+Requiere Flutter 3.50 o más reciente.
+
+```
+flutter pub get
+flutter test                      # pruebas contra el Excel
+flutter build windows             # PC (necesita Visual Studio con "Desarrollo para escritorio con C++")
+flutter build apk                 # Android (necesita Android Studio / SDK)
+flutter build ipa                 # iPhone/iPad (necesita Mac con Xcode y cuenta de Apple Developer)
+flutter build web                 # versión web instalable
+```
+
+## Estructura
+
+- `lib/modelo/` lectura del modelo JSON
+- `lib/motor/calculo.dart` réplica de DCG + RDC
+- `lib/motor/tramos.dart` captura por pies lineales y división en módulos
+- `lib/datos/` proyectos guardados y repositorio local
+- `lib/ui/` pantallas y PDF (interno y para cliente)
+- `herramientas/` extractor del modelo y motor de referencia en Python
+- `test/` pruebas contra resultados del Excel
+
+## Pendiente o fuera del Excel
+
+- Cubierta, backsplash, lambrín e iluminación: el Excel 6.68 no los calcula ("Cubierta: aún
+  no disponible"). El precotizador anterior de ChatGPT sí los tenía, con tarifas propias.
+  Se pueden agregar cuando confirmen las tarifas.
+
+## Instalables automáticos (GitHub Actions)
+
+Cada cambio en `main` corre las pruebas y compila el APK de Android, el ZIP para Windows y
+la versión web (pestaña **Actions** → la ejecución → **Artifacts**). Para publicar una versión
+descargable, crea una etiqueta `v1.0.0` (o el número que siga): los archivos quedan en **Releases**.
+El APK está firmado con la llave de depuración, así que sirve para uso interno (Android pedirá
+permitir "orígenes desconocidos"). Para la Play Store o la App Store hace falta firmar con cuentas
+de desarrollador.

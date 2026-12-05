@@ -1,0 +1,641 @@
+{
+ "s1": {
+  "entrada": {
+   "ciudad": "El Valle",
+   "unidad": "TC04",
+   "acabado": {
+    "linea": "Melam. Text.",
+    "marca": "Vesto",
+    "color": "Alaska de 3/4\"",
+    "jaladera": "HandyHome",
+    "modeloJaladera": "3905"
+   },
+   "gabinetes": [
+    {
+     "clave": 29,
+     "cant": 2,
+     "cierre": "Lento",
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 64,
+     "cierre": "Lento",
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 74,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 232,
+     "cant": 3,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 92,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 33,
+     "interiorColor": true,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 21,
+     "frente": "Sobrada",
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    },
+    {
+     "clave": 276,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    }
+   ],
+   "paneles": [
+    {
+     "clave": 309,
+     "B": 24,
+     "H": 30.5,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "Vesto",
+      "color": "Alaska de 3/4\"",
+      "jaladera": "HandyHome",
+      "modeloJaladera": "3905"
+     }
+    }
+   ]
+  },
+  "items": [
+   {
+    "clave": 29,
+    "codigo": "BA30",
+    "cant": 2,
+    "estructura": 1261.8899999999999,
+    "frentes": 462.65855999999997,
+    "insumos": 1251.5917385,
+    "herrajes": 1688.232,
+    "consumibles": 238.9484987165923,
+    "merma": 96.45266391649776,
+    "horas": 5.5
+   },
+   {
+    "clave": 64,
+    "codigo": "DR18C4",
+    "cant": 1,
+    "estructura": 617.9145,
+    "frentes": 138.9024,
+    "insumos": 595.927483875,
+    "herrajes": 1413.888,
+    "consumibles": 109.7685434759432,
+    "merma": 43.875387820528296,
+    "horas": 2.75
+   },
+   {
+    "clave": 74,
+    "codigo": "SB36",
+    "cant": 1,
+    "estructura": 562.5690000000001,
+    "frentes": 277.63008,
+    "insumos": 446.99574937500006,
+    "herrajes": 368.844,
+    "consumibles": 118.94060229947262,
+    "merma": 42.184062950234186,
+    "horas": 1.0
+   },
+   {
+    "clave": 232,
+    "codigo": "W30x30",
+    "cant": 3,
+    "estructura": 1146.411,
+    "frentes": 682.98048,
+    "insumos": 1093.245654375,
+    "herrajes": 1106.5320000000002,
+    "consumibles": 312.56245395724136,
+    "merma": 97.05598764996724,
+    "horas": 4.5
+   },
+   {
+    "clave": 92,
+    "codigo": "PA1884",
+    "cant": 1,
+    "estructura": 1079.5784999999998,
+    "frentes": 364.11648,
+    "insumos": 747.1922324999999,
+    "herrajes": 461.055,
+    "consumibles": 104.18748465241379,
+    "merma": 68.8522409145724,
+    "horas": 2.0
+   },
+   {
+    "clave": 33,
+    "codigo": "BA33",
+    "cant": 1,
+    "estructura": 1189.09,
+    "frentes": 254.56704,
+    "insumos": 550.6480692500002,
+    "herrajes": 633.066,
+    "consumibles": 121.00292582888439,
+    "merma": 63.45924105236654,
+    "horas": 2.75
+   },
+   {
+    "clave": 21,
+    "codigo": "BA24",
+    "cant": 1,
+    "estructura": 544.278,
+    "frentes": 191.14368,
+    "insumos": 559.6696692500001,
+    "herrajes": 180.60000000000002,
+    "consumibles": 116.41689641711967,
+    "merma": 42.345247370013595,
+    "horas": 2.75
+   },
+   {
+    "clave": 276,
+    "codigo": "ES12",
+    "cant": 1,
+    "estructura": 480.438,
+    "frentes": 92.6016,
+    "insumos": 438.06769412500006,
+    "herrajes": 377.622,
+    "consumibles": 106.71119053476673,
+    "merma": 33.534554539793,
+    "horas": 2.75
+   },
+   {
+    "clave": 309,
+    "codigo": "PA1C",
+    "cant": 1,
+    "estructura": 0.0,
+    "frentes": 185.0333333333333,
+    "insumos": 42.76138125000001,
+    "herrajes": 0,
+    "consumibles": 26.19036,
+    "merma": 7.619552237499999,
+    "horas": 0.5
+   }
+  ],
+  "resumen": {
+   "manoObraDirecta": 2682.1875,
+   "manoObraIndirecta": 995.4166666666666,
+   "materiaPrima": 9531.802653333332,
+   "insumos": 5726.0996725,
+   "herrajes": 6229.839000000001,
+   "consumibles": 1254.728955882434,
+   "accesorios": 0.0,
+   "merma": 495.378938451473,
+   "combustible": 240.0,
+   "instalacion": 2604.166666666667,
+   "maquinaria": 133.23643410852716,
+   "renta": 0.0,
+   "servicios": 218.02325581395348,
+   "gastosViaje": 117.64705882352942,
+   "gastosAdmin": 903.3263923026916,
+   "totalCostos": 31131.853194549276
+  }
+ },
+ "s2": {
+  "entrada": {
+   "ciudad": "Rumorosa",
+   "unidad": "TC07",
+   "acabado": {
+    "linea": "MDF HG",
+    "marca": "ALVIC",
+    "color": "Luxe Agua Marina de 3/4\"",
+    "jaladera": "Integrada",
+    "modeloJaladera": "Tipo J Aluminio"
+   },
+   "gabinetes": [
+    {
+     "clave": 127,
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    },
+    {
+     "clave": 412,
+     "cierre": "Lento",
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    },
+    {
+     "clave": 266,
+     "cant": 2,
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    },
+    {
+     "clave": 37,
+     "cierre": "Lento",
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    },
+    {
+     "clave": 80,
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    },
+    {
+     "clave": 144,
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    },
+    {
+     "clave": 425,
+     "aventos": true,
+     "acabado": {
+      "linea": "MDF HG",
+      "marca": "ALVIC",
+      "color": "Luxe Agua Marina de 3/4\"",
+      "jaladera": "Integrada",
+      "modeloJaladera": "Tipo J Aluminio"
+     }
+    }
+   ]
+  },
+  "items": [
+   {
+    "clave": 127,
+    "codigo": "OV3084",
+    "cant": 1,
+    "estructura": 1650.5895,
+    "frentes": 4089.717975,
+    "insumos": 1296.7460005000003,
+    "herrajes": 810.6,
+    "consumibles": 104.18748465241379,
+    "merma": 214.23722880457242,
+    "horas": 3.0250000000000004
+   },
+   {
+    "clave": 412,
+    "codigo": "GES3",
+    "cant": 1,
+    "estructura": 1450.3965,
+    "frentes": 3884.8199250000002,
+    "insumos": 1328.43568075,
+    "herrajes": 1541.4,
+    "consumibles": 119.83019935829616,
+    "merma": 203.5044691532489,
+    "horas": 4.4
+   },
+   {
+    "clave": 266,
+    "codigo": "W36x42",
+    "cant": 2,
+    "estructura": 1171.065,
+    "frentes": 5153.0682,
+    "insumos": 1239.1567125,
+    "herrajes": 1713.6,
+    "consumibles": 208.37496930482757,
+    "merma": 233.14994645414484,
+    "horas": 3.3000000000000003
+   },
+   {
+    "clave": 37,
+    "codigo": "BA36",
+    "cant": 1,
+    "estructura": 876.8235000000001,
+    "frentes": 1871.1666750000002,
+    "insumos": 993.7511047500002,
+    "herrajes": 1602.3,
+    "consumibles": 122.53160229947261,
+    "merma": 115.92818646148419,
+    "horas": 3.0250000000000004
+   },
+   {
+    "clave": 80,
+    "codigo": "BC45",
+    "cant": 1,
+    "estructura": 799.134,
+    "frentes": 1091.6120250000001,
+    "insumos": 775.9245608125,
+    "herrajes": 441.0,
+    "consumibles": 114.88821994653144,
+    "merma": 83.44676417277094,
+    "horas": 3.0250000000000004
+   },
+   {
+    "clave": 144,
+    "codigo": "D24x24",
+    "cant": 1,
+    "estructura": 505.407,
+    "frentes": 654.7316999999999,
+    "insumos": 491.72101125,
+    "herrajes": 185.5,
+    "consumibles": 104.18748465241379,
+    "merma": 52.68141587707241,
+    "horas": 2.2
+   },
+   {
+    "clave": 425,
+    "codigo": "GES16",
+    "cant": 1,
+    "estructura": 1184.9564999999998,
+    "frentes": 2331.5985,
+    "insumos": 1075.73410575,
+    "herrajes": 504.0,
+    "consumibles": 115.25794347594322,
+    "merma": 141.2264114767783,
+    "horas": 4.4
+   }
+  ],
+  "resumen": {
+   "manoObraDirecta": 2574.9,
+   "manoObraIndirecta": 995.4166666666666,
+   "materiaPrima": 26715.087,
+   "insumos": 7201.4691763125,
+   "herrajes": 6798.4,
+   "consumibles": 889.2579036898985,
+   "accesorios": 0.0,
+   "merma": 1044.174422400072,
+   "combustible": 429.17647058823525,
+   "instalacion": 2500.0,
+   "maquinaria": 127.90697674418607,
+   "renta": 0.0,
+   "servicios": 209.30232558139534,
+   "gastosViaje": 302.94117647058823,
+   "gastosAdmin": 1484.5527282594885,
+   "totalCostos": 51272.58484671303
+  }
+ },
+ "s3": {
+  "entrada": {
+   "ciudad": "Tijuana",
+   "unidad": "TC12",
+   "sistemaBisagras": "BLUM",
+   "acabado": {
+    "linea": "Melam. Blanca",
+    "marca": "BestBoard",
+    "color": "Blanca de 3/4\"",
+    "jaladera": "Ninguna"
+   },
+   "gabinetes": [
+    {
+     "clave": 5,
+     "cant": 3,
+     "acabado": {
+      "linea": "Melam. Blanca",
+      "marca": "BestBoard",
+      "color": "Blanca de 3/4\"",
+      "jaladera": "Ninguna"
+     }
+    },
+    {
+     "clave": 420,
+     "acabado": {
+      "linea": "Melam. Blanca",
+      "marca": "BestBoard",
+      "color": "Blanca de 3/4\"",
+      "jaladera": "Ninguna"
+     }
+    },
+    {
+     "clave": 160,
+     "cierre": "Lento",
+     "acabado": {
+      "linea": "Melam. Blanca",
+      "marca": "BestBoard",
+      "color": "Blanca de 3/4\"",
+      "jaladera": "Ninguna"
+     }
+    },
+    {
+     "clave": 49,
+     "acabado": {
+      "linea": "Melam. Blanca",
+      "marca": "BestBoard",
+      "color": "Blanca de 3/4\"",
+      "jaladera": "Ninguna"
+     }
+    }
+   ],
+   "paneles": [
+    {
+     "clave": 317,
+     "B": 24,
+     "H": 30.5,
+     "G": 2,
+     "acabado": {
+      "linea": "Melam. Blanca",
+      "marca": "BestBoard",
+      "color": "Blanca de 3/4\"",
+      "jaladera": "Ninguna"
+     }
+    }
+   ]
+  },
+  "items": [
+   {
+    "clave": 5,
+    "codigo": "BA12",
+    "cant": 3,
+    "estructura": 1202.607,
+    "frentes": 131.5566,
+    "insumos": 1365.5287121249999,
+    "herrajes": 966.042,
+    "consumibles": 330.9065716043002,
+    "merma": 90.91796651187899,
+    "horas": 8.25
+   },
+   {
+    "clave": 420,
+    "codigo": "GES11",
+    "cant": 1,
+    "estructura": 919.8104999999999,
+    "frentes": 272.95926000000003,
+    "insumos": 613.083769375,
+    "herrajes": 695.856,
+    "consumibles": 117.18839935829615,
+    "merma": 57.69125786199888,
+    "horas": 1.0
+   },
+   {
+    "clave": 160,
+    "codigo": "W24x12D24",
+    "cant": 1,
+    "estructura": 258.867,
+    "frentes": 34.50258,
+    "insumos": 279.332536875,
+    "herrajes": 347.928,
+    "consumibles": 100.59648465241379,
+    "merma": 20.198958045822412,
+    "horas": 1.5
+   },
+   {
+    "clave": 49,
+    "codigo": "DR24C3",
+    "cant": 1,
+    "estructura": 697.1160000000001,
+    "frentes": 87.70439999999999,
+    "insumos": 732.1725139999999,
+    "herrajes": 444.15000000000003,
+    "consumibles": 112.82589641711968,
+    "merma": 48.89456431251358,
+    "horas": 2.75
+   },
+   {
+    "clave": 317,
+    "codigo": "ME",
+    "cant": 1,
+    "estructura": 0.0,
+    "frentes": 195.59774305555555,
+    "insumos": 80.01485625000001,
+    "herrajes": 0,
+    "consumibles": 26.19036,
+    "merma": 9.054088779166667,
+    "horas": 2.5
+   }
+  ],
+  "resumen": {
+   "manoObraDirecta": 1716.6000000000001,
+   "manoObraIndirecta": 995.4166666666666,
+   "materiaPrima": 3800.721083055556,
+   "insumos": 3070.1323886249997,
+   "herrajes": 2453.976,
+   "consumibles": 687.7077120321298,
+   "accesorios": 0.0,
+   "merma": 226.75683551138053,
+   "combustible": 378.6218487394957,
+   "instalacion": 1666.6666666666667,
+   "maquinaria": 85.27131782945739,
+   "renta": 0.0,
+   "servicios": 139.53488372093022,
+   "gastosViaje": 1415.4117647058824,
+   "gastosAdmin": 456.6421620854185,
+   "totalCostos": 17093.459329638583
+  }
+ },
+ "ba30x4": {
+  "entrada": {
+   "ciudad": "Mexicali",
+   "unidad": "TC07",
+   "acabado": {
+    "linea": "Melam. Text.",
+    "marca": "ARAUCO",
+    "color": "Acacia Arena de 3/4\"",
+    "jaladera": "Ninguna"
+   },
+   "gabinetes": [
+    {
+     "clave": 29,
+     "cant": 4,
+     "acabado": {
+      "linea": "Melam. Text.",
+      "marca": "ARAUCO",
+      "color": "Acacia Arena de 3/4\"",
+      "jaladera": "Ninguna"
+     }
+    }
+   ]
+  },
+  "items": [
+   {
+    "clave": 29,
+    "codigo": "BA30",
+    "cant": 4,
+    "estructura": 2523.7799999999997,
+    "frentes": 506.03279999999995,
+    "insumos": 2377.3716895,
+    "herrajes": 1138.2,
+    "consumibles": 477.8969974331846,
+    "merma": 176.5524446079955,
+    "horas": 11.0
+   }
+  ],
+  "resumen": {
+   "manoObraDirecta": 1180.1625000000001,
+   "manoObraIndirecta": 995.4166666666666,
+   "materiaPrima": 3029.8127999999997,
+   "insumos": 2377.3716895,
+   "herrajes": 1138.2,
+   "consumibles": 477.8969974331846,
+   "accesorios": 0.0,
+   "merma": 176.5524446079955,
+   "combustible": 41.411764705882355,
+   "instalacion": 1145.8333333333335,
+   "maquinaria": 58.62403100775195,
+   "renta": 0.0,
+   "servicios": 95.93023255813952,
+   "gastosViaje": 0.0,
+   "gastosAdmin": 321.5163737943886,
+   "totalCostos": 11038.728833607342
+  }
+ }
+}

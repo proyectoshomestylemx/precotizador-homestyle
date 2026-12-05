@@ -1,0 +1,76 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../modelo/modelo.dart';
+import 'proyecto.dart';
+
+/// Guarda el modelo vigente y las cotizaciones en el dispositivo.
+class Repositorio {
+  static const _kModelo = 'modelo_json';
+  static const _kProyectos = 'proyectos_json';
+
+  late SharedPreferences _prefs;
+  late Modelo modelo;
+  late Modelo modeloIncluido;
+  bool modeloImportado = false;
+
+  Future<void> iniciar() async {
+    _prefs = await SharedPreferences.getInstance();
+    final base = await rootBundle.loadString('assets/modelo.json');
+    modeloIncluido = Modelo.fromJson(jsonDecode(base));
+    final guardado = _prefs.getString(_kModelo);
+    if (guardado != null) {
+      try {
+        modelo = Modelo.fromJson(jsonDecode(guardado));
+        modeloImportado = true;
+        return;
+      } catch (_) {
+        await _prefs.remove(_kModelo);
+      }
+    }
+    modelo = modeloIncluido;
+  }
+
+  /// Valida e instala un modelo nuevo (JSON generado desde el Excel).
+  Future<Modelo> importarModelo(String texto) async {
+    final j = jsonDecode(texto) as Map<String, dynamic>;
+    for (final k in ['version', 'precios', 'catalogo', 'lineas', 'operacion', 'comercial', 'refs']) {
+      if (!j.containsKey(k)) throw FormatException('Al archivo le falta la sección "$k".');
+    }
+    final m = Modelo.fromJson(j);
+    await _prefs.setString(_kModelo, texto);
+    modelo = m;
+    modeloImportado = true;
+    return m;
+  }
+
+  Future<void> restaurarModelo() async {
+    await _prefs.remove(_kModelo);
+    modelo = modeloIncluido;
+    modeloImportado = false;
+  }
+
+  List<Proyecto> proyectos() {
+    try {
+      final s = _prefs.getString(_kProyectos);
+      if (s == null) return [];
+      final l = (jsonDecode(s) as List).map((e) => Proyecto.fromJson(e)).toList();
+      l.sort((a, b) => b.fecha.compareTo(a.fecha));
+      return l;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> guardar(Proyecto p) async {
+    final l = proyectos().where((x) => x.id != p.id).toList()..add(p);
+    await _prefs.setString(_kProyectos, jsonEncode(l.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> borrar(String id) async {
+    final l = proyectos().where((x) => x.id != id).toList();
+    await _prefs.setString(_kProyectos, jsonEncode(l.map((e) => e.toJson()).toList()));
+  }
+}
