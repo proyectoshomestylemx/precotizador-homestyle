@@ -33,146 +33,211 @@ class _ResultadoViewState extends State<ResultadoView> {
       grupos.putIfAbsent(r.partidas[i].origen, () => []).add(i);
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Card(
-        color: cs.primaryContainer,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Costo total del proyecto (margen 0 %)', style: tt.titleSmall),
-            Text(dinero(cot.costo), style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text([
-              if (cot.piesLineales > 0) '${numero(cot.piesLineales)} ft lineales',
-              if (cot.costoPorPie != null) '${dinero(cot.costoPorPie!)} por ft',
-              '${numero(r.horasProduccion)} h de producción',
-              if (p.incluirInstalacion) '${numero(r.horasInstalacion)} h de instalación',
-            ].join(' · ')),
-          ]),
-        ),
-      ),
-      if (cot.avisosMuros.isNotEmpty || r.avisos.isNotEmpty || cot.desglose.notas.isNotEmpty || cot.extras.notas.isNotEmpty)
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Card(
-          color: cs.tertiaryContainer,
+          color: cs.primaryContainer,
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final n in {...cot.avisosMuros, ...r.avisos, ...cot.desglose.notas, ...cot.extras.notas}) Text('• $n'),
-            ]),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Costo total del proyecto (margen 0 %)', style: tt.titleSmall),
+                Text(dinero(cot.costo), style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    if (cot.piesLineales > 0) '${numero(cot.piesLineales)} ft lineales',
+                    if (cot.costoPorPie != null) '${dinero(cot.costoPorPie!)} por ft',
+                    '${numero(r.horasProduccion)} h de producción',
+                    if (p.incluirInstalacion) '${numero(r.horasInstalacion)} h de instalación',
+                  ].join(' · '),
+                ),
+              ],
+            ),
           ),
         ),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Precio', style: tt.titleMedium),
-            const SizedBox(height: 10),
-            Text('Cadena comercial (0 % = precio igual al costo)', style: tt.bodySmall),
-            const SizedBox(height: 8),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final e in _presets.entries)
-                ChoiceChip(
-                  label: Text(e.key),
-                  selected: _igual(p.cadena, e.value),
-                  onSelected: (_) {
-                    p.cadena = CadenaComercial.fromJson(e.value.toJson());
+        if (cot.avisosMuros.isNotEmpty || r.avisos.isNotEmpty || cot.desglose.notas.isNotEmpty || cot.extras.notas.isNotEmpty)
+          Card(
+            color: cs.tertiaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final n in {...cot.avisosMuros, ...r.avisos, ...cot.desglose.notas, ...cot.extras.notas}) Text('• $n'),
+                ],
+              ),
+            ),
+          ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Precio', style: tt.titleMedium),
+                const SizedBox(height: 10),
+                Text('Cadena comercial (0 % = precio igual al costo)', style: tt.bodySmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final e in _presets.entries)
+                      ChoiceChip(
+                        label: Text(e.key),
+                        selected: _igual(p.cadena, e.value),
+                        onSelected: (_) {
+                          p.cadena = CadenaComercial.fromJson(e.value.toJson());
+                          widget.onCambio();
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Plegable(
+                  titulo: 'Ajustar porcentajes y descuento',
+                  resumen: p.cadena.esCosto && p.descuento == 0
+                      ? 'Todo en 0 %: el precio es igual al costo'
+                      : 'Adm. ${numero(p.cadena.administracion * 100)} % · reserva ${numero(p.cadena.reserva * 100)} % · '
+                            'contribución ${numero(p.cadena.contribucion * 100)} % · ajuste ${numero(p.cadena.ajusteComercial * 100)} %'
+                            '${p.descuento != 0 ? ' · descuento ${dinero(p.descuento)}' : ''}',
+                  hijos: [
+                    filaCampos([
+                      CampoNum(
+                        'Administración',
+                        p.cadena.administracion * 100,
+                        (v) => _cad(() => p.cadena.administracion = v / 100),
+                        sufijo: '%',
+                        vacioEnCero: false,
+                      ),
+                      CampoNum(
+                        'Reserva',
+                        p.cadena.reserva * 100,
+                        (v) => _cad(() => p.cadena.reserva = v / 100),
+                        sufijo: '%',
+                        vacioEnCero: false,
+                      ),
+                    ]),
+                    filaCampos([
+                      CampoNum(
+                        'Contribución',
+                        p.cadena.contribucion * 100,
+                        (v) => _cad(() => p.cadena.contribucion = v / 100),
+                        sufijo: '%',
+                        vacioEnCero: false,
+                      ),
+                      CampoNum(
+                        'Ajuste comercial',
+                        p.cadena.ajusteComercial * 100,
+                        (v) => _cad(() => p.cadena.ajusteComercial = v / 100),
+                        sufijo: '%',
+                        vacioEnCero: false,
+                      ),
+                    ]),
+                    TextField(
+                      controller: _desc,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                      decoration: const InputDecoration(labelText: 'Descuento', prefixText: '\$ ', isDense: true),
+                      onChanged: (v) {
+                        p.descuento = double.tryParse(v.replaceAll(',', '.')) ?? 0;
+                        widget.onCambio();
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<double>(
+                  segments: [for (final i in widget.modelo.iva) ButtonSegment(value: i, label: Text('IVA ${numero(i * 100)} %'))],
+                  selected: {p.tasaIva},
+                  onSelectionChanged: (s) {
+                    p.tasaIva = s.first;
                     widget.onCambio();
                   },
                 ),
-            ]),
-            const SizedBox(height: 10),
-            filaCampos([
-              CampoNum('Administración', p.cadena.administracion * 100, (v) => _cad(() => p.cadena.administracion = v / 100), sufijo: '%', vacioEnCero: false),
-              CampoNum('Reserva', p.cadena.reserva * 100, (v) => _cad(() => p.cadena.reserva = v / 100), sufijo: '%', vacioEnCero: false),
-            ]),
-            filaCampos([
-              CampoNum('Contribución', p.cadena.contribucion * 100, (v) => _cad(() => p.cadena.contribucion = v / 100), sufijo: '%', vacioEnCero: false),
-              CampoNum('Ajuste comercial', p.cadena.ajusteComercial * 100, (v) => _cad(() => p.cadena.ajusteComercial = v / 100), sufijo: '%', vacioEnCero: false),
-            ]),
-            TextField(
-              controller: _desc,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-              decoration: const InputDecoration(labelText: 'Descuento', prefixText: '\$ ', isDense: true),
-              onChanged: (v) {
-                p.descuento = double.tryParse(v.replaceAll(',', '.')) ?? 0;
-                widget.onCambio();
-              },
+                const SizedBox(height: 12),
+                _fila('Costo', dinero(pr.costo)),
+                if (pr.administracion != 0) _fila('Administración', dinero(pr.administracion)),
+                if (pr.reserva != 0) _fila('Reserva', dinero(pr.reserva)),
+                if (pr.contribucion != 0) _fila('Contribución', dinero(pr.contribucion)),
+                if (pr.ajusteComercial != 0) _fila('Ajuste comercial', dinero(pr.ajusteComercial)),
+                if (!p.cadena.esCosto) _fila('Factor sobre costo', '× ${pr.factor.toStringAsFixed(3)}'),
+                if (pr.ventaDirecta != 0) _fila('Cubierta de proveedor (precio final)', dinero(pr.ventaDirecta)),
+                if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
+                _fila('Subtotal', dinero(pr.subtotal), negrita: true),
+                _fila('IVA ${numero(p.tasaIva * 100)} %', dinero(pr.iva)),
+                _fila('Total', dinero(pr.total), negrita: true, grande: true),
+                const SizedBox(height: 6),
+                Text(
+                  'Banda orientativa ±5 %: ${dinero(pr.subtotal * 0.95)} a ${dinero(pr.subtotal * 1.05)} antes de IVA',
+                  style: tt.bodySmall,
+                ),
+                const Divider(),
+                for (var i = 0; i < pr.montosPagos.length; i++)
+                  _fila(
+                    ['Anticipo de fabricación', 'Pago pre-entrega', 'Finiquito contra instalación'].elementAtOrNull(i) ?? 'Pago ${i + 1}',
+                    '${numero(widget.modelo.pagos[i] * 100)} % · ${dinero(pr.montosPagos[i])}',
+                  ),
+              ],
             ),
-            const SizedBox(height: 8),
-            SegmentedButton<double>(
-              segments: [for (final i in widget.modelo.iva) ButtonSegment(value: i, label: Text('IVA ${numero(i * 100)} %'))],
-              selected: {p.tasaIva},
-              onSelectionChanged: (s) {
-                p.tasaIva = s.first;
-                widget.onCambio();
-              },
-            ),
-            const SizedBox(height: 12),
-            _fila('Costo', dinero(pr.costo)),
-            if (pr.administracion != 0) _fila('Administración', dinero(pr.administracion)),
-            if (pr.reserva != 0) _fila('Reserva', dinero(pr.reserva)),
-            if (pr.contribucion != 0) _fila('Contribución', dinero(pr.contribucion)),
-            if (pr.ajusteComercial != 0) _fila('Ajuste comercial', dinero(pr.ajusteComercial)),
-            if (!p.cadena.esCosto) _fila('Factor sobre costo', '× ${pr.factor.toStringAsFixed(3)}'),
-            if (pr.ventaDirecta != 0) _fila('Cubierta de proveedor (precio final)', dinero(pr.ventaDirecta)),
-            if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
-            _fila('Subtotal', dinero(pr.subtotal), negrita: true),
-            _fila('IVA ${numero(p.tasaIva * 100)} %', dinero(pr.iva)),
-            _fila('Total', dinero(pr.total), negrita: true, grande: true),
-            const SizedBox(height: 6),
-            Text('Banda orientativa ±5 %: ${dinero(pr.subtotal * 0.95)} a ${dinero(pr.subtotal * 1.05)} antes de IVA',
-                style: tt.bodySmall),
-            const Divider(),
-            for (var i = 0; i < pr.montosPagos.length; i++)
-              _fila(['Anticipo de fabricación', 'Pago pre-entrega', 'Finiquito contra instalación'].elementAtOrNull(i) ??
-                      'Pago ${i + 1}',
-                  '${numero(widget.modelo.pagos[i] * 100)} % · ${dinero(pr.montosPagos[i])}'),
-          ]),
+          ),
         ),
-      ),
-      Card(
-        child: ExpansionTile(
-          initiallyExpanded: true,
-          title: Text(p.ajustesManuales.isEmpty ? 'Desglose de costos' : 'Desglose de costos (${p.ajustesManuales.length} manual)'),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          children: [
-            for (final g in {for (final c in cot.conceptos) c.grupo}) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 2),
-                child: Align(alignment: Alignment.centerLeft, child: Text(g, style: const TextStyle(fontWeight: FontWeight.w600))),
+        Card(
+          child: ExpansionTile(
+            initiallyExpanded: false,
+            title: Text(p.ajustesManuales.isEmpty ? 'Desglose de costos' : 'Desglose de costos (${p.ajustesManuales.length} manual)'),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [
+              for (final g in {for (final c in cot.conceptos) c.grupo}) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(g, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                for (final c in cot.conceptos.where((c) => c.grupo == g))
+                  if (c.aplicado.abs() > 0.004 || c.automatico.abs() > 0.004 || c.manual) _concepto(c),
+              ],
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Toca un concepto para poner un importe manual.', style: tt.bodySmall),
               ),
-              for (final c in cot.conceptos.where((c) => c.grupo == g))
-                if (c.aplicado.abs() > 0.004 || c.automatico.abs() > 0.004 || c.manual) _concepto(c),
+              const Divider(),
+              _fila('Total', dinero(cot.costo), negrita: true),
             ],
-            const SizedBox(height: 4),
-            Align(alignment: Alignment.centerLeft, child: Text('Toca un concepto para poner un importe manual.', style: tt.bodySmall)),
-            const Divider(),
-            _fila('Total', dinero(cot.costo), negrita: true),
-          ],
+          ),
         ),
-      ),
-      Card(
-        child: ExpansionTile(
-          title: Text('Módulos del catálogo (${r.partidas.length})'),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          children: [
-            for (final g in grupos.entries) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 2),
-                child: Align(alignment: Alignment.centerLeft, child: Text(g.key, style: const TextStyle(fontWeight: FontWeight.w600))),
-              ),
-              for (final i in g.value)
-                _fila('${numero(r.partidas[i].cant)} × ${r.partidas[i].codigo}  ·  ${numero(r.partidas[i].horas)} h',
-                    dinero(r.partidas[i].materiales)),
+        Card(
+          child: ExpansionTile(
+            title: Text('Módulos del catálogo (${r.partidas.length})'),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [
+              for (final g in grupos.entries) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(g.key, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                for (final i in g.value)
+                  _fila(
+                    '${numero(r.partidas[i].cant)} × ${r.partidas[i].codigo}  ·  ${numero(r.partidas[i].horas)} h',
+                    dinero(r.partidas[i].materiales),
+                  ),
+              ],
+              const SizedBox(height: 6),
+              Text('Importes de materiales por módulo (estructura, frentes, insumos, herrajes, consumibles y merma).', style: tt.bodySmall),
             ],
-            const SizedBox(height: 6),
-            Text('Importes de materiales por módulo (estructura, frentes, insumos, herrajes, consumibles y merma).',
-                style: tt.bodySmall),
-          ],
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   Map<String, CadenaComercial> get _presets {
@@ -201,16 +266,21 @@ class _ResultadoViewState extends State<ResultadoView> {
       onTap: () => _editarConcepto(c),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c.manual ? '${c.nombre} (manual)' : c.nombre, style: st),
-              if (c.formula.isNotEmpty) Text(c.formula, style: Theme.of(context).textTheme.bodySmall),
-              if (c.manual) Text('Automático: ${dinero(c.automatico)}', style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ),
-          Text(dinero(c.aplicado), style: st),
-        ]),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.manual ? '${c.nombre} (manual)' : c.nombre, style: st),
+                  if (c.formula.isNotEmpty) Text(c.formula, style: Theme.of(context).textTheme.bodySmall),
+                  if (c.manual) Text('Automático: ${dinero(c.automatico)}', style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            Text(dinero(c.aplicado), style: st),
+          ],
+        ),
       ),
     );
   }
@@ -222,16 +292,20 @@ class _ResultadoViewState extends State<ResultadoView> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(c.nombre),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Automático: ${dinero(c.automatico)}'),
-          const SizedBox(height: 10),
-          TextField(
-            controller: ctl,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Importe a usar', prefixText: '\$ '),
-          ),
-        ]),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Automático: ${dinero(c.automatico)}'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: ctl,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Importe a usar', prefixText: '\$ '),
+            ),
+          ],
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'auto'), child: const Text('Usar automático')),
           FilledButton(onPressed: () => Navigator.pop(ctx, 'ok'), child: const Text('Guardar')),
@@ -258,10 +332,12 @@ class _ResultadoViewState extends State<ResultadoView> {
     final st = TextStyle(fontWeight: negrita ? FontWeight.bold : null, fontSize: grande ? 18 : null);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(children: [
-        Expanded(child: Text(a, style: st)),
-        Text(b, style: st),
-      ]),
+      child: Row(
+        children: [
+          Expanded(child: Text(a, style: st)),
+          Text(b, style: st),
+        ],
+      ),
     );
   }
 }

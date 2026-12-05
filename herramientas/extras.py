@@ -2,7 +2,7 @@
 # ChatGPT, Modelo 1.2.5 (calculator.js, base "revision-2026-10-24"). Editables.
 EXTRAS = {
  "fuente": "Precotizador ChatGPT Modelo 1.2.5 (revision-2026-10-24)",
- "tipoCambio": 22,
+ "tipoCambio": 18,
  "mermaCubierta": 0.03,
  "mermaExtras": 0.03,
  "cubiertas": [

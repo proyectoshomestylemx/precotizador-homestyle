@@ -140,37 +140,37 @@ class _ProyectoPageState extends State<ProyectoPage> {
           ),
         ]),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: desplegable<String>(
-                'Producto',
-                p.producto,
-                {for (final x in ['Cocina', 'Closet', 'C. Entretenimiento', 'Puerta', 'Mueble', 'Otros']) x: x},
-                (v) => _cambio(() => p.producto = v)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: desplegable<String>('Bisagras', p.sistemaBisagras,
-                {'Estándar': 'Estándar', 'BLUM': 'BLUM', 'Ninguna': 'Ninguna'}, (v) => _cambio(() => p.sistemaBisagras = v)),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: desplegable<String>('Lugar de instalación', p.ciudad, {for (final c in m.ciudades) c.nombre: c.nombre},
-                (v) => _cambio(() => p.ciudad = v)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: desplegable<String>('Unidad', p.unidad,
+        desplegable<String>('Lugar de instalación', p.ciudad, {for (final c in m.ciudades) c.nombre: c.nombre},
+            (v) => _cambio(() => p.ciudad = v)),
+        Plegable(
+          titulo: 'Más datos de obra',
+          resumen: '${p.producto} · bisagras ${p.sistemaBisagras} · ${p.unidad} · '
+              '${p.incluirInstalacion ? 'con instalación' : 'sin instalación'}',
+          hijos: [
+            Row(children: [
+              Expanded(
+                child: desplegable<String>(
+                    'Producto',
+                    p.producto,
+                    {for (final x in ['Cocina', 'Closet', 'C. Entretenimiento', 'Puerta', 'Mueble', 'Otros']) x: x},
+                    (v) => _cambio(() => p.producto = v)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: desplegable<String>('Bisagras', p.sistemaBisagras,
+                    {'Estándar': 'Estándar', 'BLUM': 'BLUM', 'Ninguna': 'Ninguna'}, (v) => _cambio(() => p.sistemaBisagras = v)),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            desplegable<String>('Unidad de traslado', p.unidad,
                 {for (final u in m.unidades) u.nombre: '${u.nombre} (${numero(u.rendimiento)} km/L)'}, (v) => _cambio(() => p.unidad = v)),
-          ),
-        ]),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Incluir instalación, traslado y viáticos'),
-          value: p.incluirInstalacion,
-          onChanged: (v) => _cambio(() => p.incluirInstalacion = v),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Incluir instalación, traslado y viáticos'),
+              value: p.incluirInstalacion,
+              onChanged: (v) => _cambio(() => p.incluirInstalacion = v),
+            ),
+          ],
         ),
       ]),
       _seccion('Paquete de inicio (opcional)', [

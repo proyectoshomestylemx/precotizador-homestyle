@@ -28,7 +28,7 @@ void main() {
   };
   for (final e in esperado.entries) {
     test('Cubierta ${e.key} igual al precotizador anterior', () {
-      final r = motor.calcular(Extras(), Cubierta(tipo: e.key, tramos: tramos()), piesInferiores: 0, precioHoja: 0, pie2Hoja: 32);
+      final r = motor.calcular(Extras(), Cubierta(tipo: e.key, tramos: tramos(), tipoCambio: 22), piesInferiores: 0, precioHoja: 0, pie2Hoja: 32);
       expect(sinMerma(r), closeTo(e.value, 0.02));
       expect(r.costoCubierta, closeTo(e.value * 1.03, 0.05));
     });

@@ -46,6 +46,28 @@ class _CampoNumState extends State<CampoNum> {
       );
 }
 
+/// Sección plegada: lo que casi nunca se cambia queda oculto, con un resumen de su valor.
+class Plegable extends StatelessWidget {
+  final String titulo;
+  final String? resumen;
+  final List<Widget> hijos;
+  final bool abierto;
+  const Plegable({super.key, required this.titulo, this.resumen, required this.hijos, this.abierto = false});
+  @override
+  Widget build(BuildContext context) => Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: abierto,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          title: Text(titulo, style: Theme.of(context).textTheme.titleSmall),
+          subtitle: resumen == null ? null : Text(resumen!, style: Theme.of(context).textTheme.bodySmall),
+          children: hijos,
+        ),
+      );
+}
+
 Widget filaCampos(List<Widget> xs) => Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -73,21 +95,14 @@ class ExtrasEditor extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Cubierta', style: tt.titleSmall),
       const SizedBox(height: 8),
-      filaCampos([
-        desplegable<String>('Material', cubiertas.containsKey(c.tipo) ? c.tipo : 'ninguna', cubiertas, (v) => onCambio(() {
-              c.tipo = v;
-              final pi = proyecto.piesInferiores(modelo);
-              if (v != 'ninguna' && c.tramos.isEmpty && pi > 0) {
-                c.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
-              }
-            })),
-        if (c.tipo != 'ninguna')
-          desplegable<String>('Cómo se calcula', c.modo, const {
-            'automatico': 'Automático por medidas',
-            'proveedorCosto': 'Cotización de proveedor (costo)',
-            'proveedorVenta': 'Cotización de proveedor (precio final)',
-          }, (v) => onCambio(() => c.modo = v)),
-      ]),
+      desplegable<String>('Material', cubiertas.containsKey(c.tipo) ? c.tipo : 'ninguna', cubiertas, (v) => onCambio(() {
+            c.tipo = v;
+            final pi = proyecto.piesInferiores(modelo);
+            if (v != 'ninguna' && c.tramos.isEmpty && pi > 0) {
+              c.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
+            }
+          })),
+      const SizedBox(height: 10),
       if (c.tipo != 'ninguna' && c.modo == 'automatico') ...[
         for (var i = 0; i < c.tramos.length; i++)
           Row(children: [
@@ -111,18 +126,37 @@ class ExtrasEditor extends StatelessWidget {
         Text('Fondo normal 2.125 ft (25.5"). Isla: captura su fondo real.', style: tt.bodySmall),
         const SizedBox(height: 8),
       ],
-      if (c.tipo != 'ninguna' && c.modo != 'automatico')
-        filaCampos([
-          CampoNum('Importe del proveedor', c.importeProveedor, (v) => onCambio(() => c.importeProveedor = v), prefijo: '\$ '),
-          desplegable<String>('Moneda', c.monedaProveedor, const {'MXN': 'MXN', 'USD': 'USD'}, (v) => onCambio(() => c.monedaProveedor = v)),
-        ]),
       if (c.tipo != 'ninguna')
-        filaCampos([
-          CampoNum('Mano de obra cubierta', c.manoObra, (v) => onCambio(() => c.manoObra = v), prefijo: '\$ '),
-          CampoNum('Otros cubierta', c.otros, (v) => onCambio(() => c.otros = v), prefijo: '\$ '),
-          CampoNum('Tipo de cambio', c.tipoCambio ?? modelo.extra('tipoCambio', 22), (v) => onCambio(() => c.tipoCambio = v > 0 ? v : null),
-              prefijo: '\$ '),
-        ]),
+        Plegable(
+          titulo: 'Más opciones de cubierta',
+          resumen: [
+            c.modo == 'automatico' ? 'Automático por medidas' : 'Cotización de proveedor',
+            if (c.manoObra > 0) 'mano de obra',
+            if (c.otros > 0) 'otros cargos',
+            'tipo de cambio \$${_f(c.tipoCambio ?? modelo.extra('tipoCambio', 18))}',
+          ].join(' · '),
+          abierto: c.modo != 'automatico',
+          hijos: [
+            desplegable<String>('Cómo se calcula', c.modo, const {
+              'automatico': 'Automático por medidas',
+              'proveedorCosto': 'Cotización de proveedor (costo)',
+              'proveedorVenta': 'Cotización de proveedor (precio final)',
+            }, (v) => onCambio(() => c.modo = v)),
+            const SizedBox(height: 10),
+            if (c.modo != 'automatico')
+              filaCampos([
+                CampoNum('Importe del proveedor', c.importeProveedor, (v) => onCambio(() => c.importeProveedor = v), prefijo: '\$ '),
+                desplegable<String>('Moneda', c.monedaProveedor, const {'MXN': 'MXN', 'USD': 'USD'},
+                    (v) => onCambio(() => c.monedaProveedor = v)),
+              ]),
+            filaCampos([
+              CampoNum('Mano de obra cubierta', c.manoObra, (v) => onCambio(() => c.manoObra = v), prefijo: '\$ '),
+              CampoNum('Otros cubierta', c.otros, (v) => onCambio(() => c.otros = v), prefijo: '\$ '),
+              CampoNum('Tipo de cambio', c.tipoCambio ?? modelo.extra('tipoCambio', 18),
+                  (v) => onCambio(() => c.tipoCambio = v > 0 ? v : null), prefijo: '\$ '),
+            ]),
+          ],
+        ),
       const Divider(height: 24),
       Text('Complementos', style: tt.titleSmall),
       const SizedBox(height: 8),
@@ -159,3 +193,5 @@ class ExtrasEditor extends StatelessWidget {
     ]);
   }
 }
+
+String _f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
