@@ -84,7 +84,7 @@ jobs:
           path: Precotizador-HS-Web.zip
 
   publicar:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request'
     needs: [android, windows, web]
     runs-on: ubuntu-latest
     permissions:
@@ -95,6 +95,15 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Precotizador HS 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            Compilación automática del commit ${{ github.sha }}.
+            - Android: Precotizador-HS.apk (instalar permitiendo orígenes desconocidos)
+            - Windows: descomprime Precotizador-HS-Windows.zip y abre precotizador_hs.exe
+            - Web: Precotizador-HS-Web.zip para publicar en un servidor
           files: |
             Precotizador-HS.apk
             Precotizador-HS-Windows.zip

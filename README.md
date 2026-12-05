@@ -88,8 +88,8 @@ flutter build web                 # versión web instalable
 ## Instalables automáticos (GitHub Actions)
 
 Cada cambio en `main` corre las pruebas y compila el APK de Android, el ZIP para Windows y
-la versión web (pestaña **Actions** → la ejecución → **Artifacts**). Para publicar una versión
-descargable, crea una etiqueta `v1.0.0` (o el número que siga): los archivos quedan en **Releases**.
+la versión web (pestaña **Actions** → la ejecución → **Artifacts**). Además, cada
+compilación exitosa publica una versión descargable en **Releases** (v1.0.N).
 El APK está firmado con la llave de depuración, así que sirve para uso interno (Android pedirá
 permitir "orígenes desconocidos"). Para la Play Store o la App Store hace falta firmar con cuentas
 de desarrollador.
