@@ -13,8 +13,14 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
    herrajes, jaladeras, consumibles, merma y horas de trabajo).
 4. El resumen suma mano de obra, diseño y ventas, maquinaria, servicios, instalación,
    combustible, viáticos y 3 % de gastos administrativos.
-5. El resultado principal es el **costo total con margen 0 %**. Si quieres un precio, puedes
-   poner un margen; por ejemplo, "Normal (MSI)" = 105 %, que es lo que usa el Excel.
+5. Cubierta, backsplash, lambrín, iluminación LED, zoclo, repisas y ménsulas se calculan con
+   las tarifas del precotizador anterior (Modelo 1.2.5), porque el Excel 6.68 no las tiene.
+   Están en `assets/modelo.json` → `extras` y se pueden ajustar ahí.
+6. Cualquier concepto del desglose acepta un importe manual (toca el concepto).
+7. El resultado principal es el **costo total con margen 0 %**. La cadena comercial
+   (administración, reserva, contribución y ajuste comercial) está en 0 % por defecto. Atajos:
+   "Excel normal (MSI)" = contribución 105 %, y "Cadena precotizador" = 5 % / 5 % / 75 % / 23 %.
+8. Paquetes Oro, Platino y Diamante: aplican acabado, cierre, cubierta y zoclo de inicio.
 
 ## Verificación contra el Excel
 
@@ -81,9 +87,8 @@ flutter build web                 # versión web instalable
 
 ## Pendiente o fuera del Excel
 
-- Cubierta, backsplash, lambrín e iluminación: el Excel 6.68 no los calcula ("Cubierta: aún
-  no disponible"). El precotizador anterior de ChatGPT sí los tenía, con tarifas propias.
-  Se pueden agregar cuando confirmen las tarifas.
+- Las tarifas de cubierta y complementos vienen del precotizador anterior y deben confirmarse
+  con proveedores. `test/extras_test.dart` comprueba que dan el mismo importe que ese modelo.
 
 ## Instalables automáticos (GitHub Actions)
 

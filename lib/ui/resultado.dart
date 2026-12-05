@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
+import '../motor/calculo.dart';
+import 'extras_editor.dart';
 import 'formato.dart';
 
 class ResultadoView extends StatefulWidget {
@@ -15,8 +17,6 @@ class ResultadoView extends StatefulWidget {
 }
 
 class _ResultadoViewState extends State<ResultadoView> {
-  late final TextEditingController _margen =
-      TextEditingController(text: numero(widget.cot.proyecto.margen * 100));
   late final TextEditingController _desc = TextEditingController(text: numero(widget.cot.proyecto.descuento));
 
   @override
@@ -51,13 +51,13 @@ class _ResultadoViewState extends State<ResultadoView> {
           ]),
         ),
       ),
-      if (r.avisos.isNotEmpty || cot.desglose.notas.isNotEmpty)
+      if (r.avisos.isNotEmpty || cot.desglose.notas.isNotEmpty || cot.extras.notas.isNotEmpty)
         Card(
           color: cs.tertiaryContainer,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final n in {...r.avisos, ...cot.desglose.notas}) Text('• $n'),
+              for (final n in {...r.avisos, ...cot.desglose.notas, ...cot.extras.notas}) Text('• $n'),
             ]),
           ),
         ),
@@ -67,45 +67,38 @@ class _ResultadoViewState extends State<ResultadoView> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Precio', style: tt.titleMedium),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(
-                child: TextField(
-                  controller: _margen,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  decoration: const InputDecoration(labelText: 'Margen sobre costo', suffixText: '%'),
-                  onChanged: (v) {
-                    p.margen = (double.tryParse(v.replaceAll(',', '.')) ?? 0) / 100;
-                    widget.onCambio();
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _desc,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                  decoration: const InputDecoration(labelText: 'Descuento', prefixText: '\$ '),
-                  onChanged: (v) {
-                    p.descuento = double.tryParse(v.replaceAll(',', '.')) ?? 0;
-                    widget.onCambio();
-                  },
-                ),
-              ),
-            ]),
+            Text('Cadena comercial (0 % = precio igual al costo)', style: tt.bodySmall),
             const SizedBox(height: 8),
-            Wrap(spacing: 6, children: [
-              for (final t in widget.modelo.tiposPrecio)
-                ActionChip(
-                  label: Text(t.nombre),
-                  onPressed: () {
-                    p.margen = t.markup;
-                    _margen.text = numero(t.markup * 100);
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final e in _presets.entries)
+                ChoiceChip(
+                  label: Text(e.key),
+                  selected: _igual(p.cadena, e.value),
+                  onSelected: (_) {
+                    p.cadena = CadenaComercial.fromJson(e.value.toJson());
                     widget.onCambio();
                   },
                 ),
             ]),
+            const SizedBox(height: 10),
+            filaCampos([
+              CampoNum('Administración', p.cadena.administracion * 100, (v) => _cad(() => p.cadena.administracion = v / 100), sufijo: '%', vacioEnCero: false),
+              CampoNum('Reserva', p.cadena.reserva * 100, (v) => _cad(() => p.cadena.reserva = v / 100), sufijo: '%', vacioEnCero: false),
+            ]),
+            filaCampos([
+              CampoNum('Contribución', p.cadena.contribucion * 100, (v) => _cad(() => p.cadena.contribucion = v / 100), sufijo: '%', vacioEnCero: false),
+              CampoNum('Ajuste comercial', p.cadena.ajusteComercial * 100, (v) => _cad(() => p.cadena.ajusteComercial = v / 100), sufijo: '%', vacioEnCero: false),
+            ]),
+            TextField(
+              controller: _desc,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+              decoration: const InputDecoration(labelText: 'Descuento', prefixText: '\$ ', isDense: true),
+              onChanged: (v) {
+                p.descuento = double.tryParse(v.replaceAll(',', '.')) ?? 0;
+                widget.onCambio();
+              },
+            ),
             const SizedBox(height: 8),
             SegmentedButton<double>(
               segments: [for (final i in widget.modelo.iva) ButtonSegment(value: i, label: Text('IVA ${numero(i * 100)} %'))],
@@ -117,7 +110,12 @@ class _ResultadoViewState extends State<ResultadoView> {
             ),
             const SizedBox(height: 12),
             _fila('Costo', dinero(pr.costo)),
-            if (p.margen != 0) _fila('Margen (${numero(p.margen * 100)} %)', dinero(pr.costo * p.margen)),
+            if (pr.administracion != 0) _fila('Administración', dinero(pr.administracion)),
+            if (pr.reserva != 0) _fila('Reserva', dinero(pr.reserva)),
+            if (pr.contribucion != 0) _fila('Contribución', dinero(pr.contribucion)),
+            if (pr.ajusteComercial != 0) _fila('Ajuste comercial', dinero(pr.ajusteComercial)),
+            if (!p.cadena.esCosto) _fila('Factor sobre costo', '× ${pr.factor.toStringAsFixed(3)}'),
+            if (pr.ventaDirecta != 0) _fila('Cubierta de proveedor (precio final)', dinero(pr.ventaDirecta)),
             if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
             _fila('Subtotal', dinero(pr.subtotal), negrita: true),
             _fila('IVA ${numero(p.tasaIva * 100)} %', dinero(pr.iva)),
@@ -136,12 +134,19 @@ class _ResultadoViewState extends State<ResultadoView> {
       Card(
         child: ExpansionTile(
           initiallyExpanded: true,
-          title: const Text('Desglose de costos'),
+          title: Text(p.ajustesManuales.isEmpty ? 'Desglose de costos' : 'Desglose de costos (${p.ajustesManuales.length} manual)'),
           childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           children: [
-            for (final e in r.resumen.conceptos.entries)
-              if (e.value.abs() > 0.004) _fila(e.key, dinero(e.value)),
-            if (r.accesoriosVenta > 0) _fila('Accesorios (precio de lista)', dinero(r.accesoriosVenta)),
+            for (final g in {for (final c in cot.conceptos) c.grupo}) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 2),
+                child: Align(alignment: Alignment.centerLeft, child: Text(g, style: const TextStyle(fontWeight: FontWeight.w600))),
+              ),
+              for (final c in cot.conceptos.where((c) => c.grupo == g))
+                if (c.aplicado.abs() > 0.004 || c.automatico.abs() > 0.004 || c.manual) _concepto(c),
+            ],
+            const SizedBox(height: 4),
+            Align(alignment: Alignment.centerLeft, child: Text('Toca un concepto para poner un importe manual.', style: tt.bodySmall)),
             const Divider(),
             _fila('Total', dinero(cot.costo), negrita: true),
           ],
@@ -155,7 +160,7 @@ class _ResultadoViewState extends State<ResultadoView> {
             for (final g in grupos.entries) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 8, bottom: 2),
-                child: Text(g.key, style: const TextStyle(fontWeight: FontWeight.w600)),
+                child: Align(alignment: Alignment.centerLeft, child: Text(g.key, style: const TextStyle(fontWeight: FontWeight.w600))),
               ),
               for (final i in g.value)
                 _fila('${numero(r.partidas[i].cant)} × ${r.partidas[i].codigo}  ·  ${numero(r.partidas[i].horas)} h',
@@ -168,6 +173,85 @@ class _ResultadoViewState extends State<ResultadoView> {
         ),
       ),
     ]);
+  }
+
+  Map<String, CadenaComercial> get _presets {
+    final g = widget.modelo.extras['cadenaPrecotizador'] as Map?;
+    return {
+      'Costo 0 %': CadenaComercial(),
+      'Excel normal (MSI)': CadenaComercial(contribucion: 1.05),
+      if (g != null) 'Cadena precotizador': CadenaComercial.fromJson(g.cast<String, dynamic>()),
+    };
+  }
+
+  bool _igual(CadenaComercial a, CadenaComercial b) =>
+      (a.administracion - b.administracion).abs() < 1e-9 &&
+      (a.reserva - b.reserva).abs() < 1e-9 &&
+      (a.contribucion - b.contribucion).abs() < 1e-9 &&
+      (a.ajusteComercial - b.ajusteComercial).abs() < 1e-9;
+
+  void _cad(VoidCallback f) {
+    f();
+    widget.onCambio();
+  }
+
+  Widget _concepto(Concepto c) {
+    final st = TextStyle(fontWeight: c.manual ? FontWeight.w600 : null, color: c.manual ? Theme.of(context).colorScheme.primary : null);
+    return InkWell(
+      onTap: () => _editarConcepto(c),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.manual ? '${c.nombre} (manual)' : c.nombre, style: st),
+              if (c.formula.isNotEmpty) Text(c.formula, style: Theme.of(context).textTheme.bodySmall),
+              if (c.manual) Text('Automático: ${dinero(c.automatico)}', style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ),
+          Text(dinero(c.aplicado), style: st),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _editarConcepto(Concepto c) async {
+    final p = widget.cot.proyecto;
+    final ctl = TextEditingController(text: c.aplicado.toStringAsFixed(2));
+    final r = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(c.nombre),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Automático: ${dinero(c.automatico)}'),
+          const SizedBox(height: 10),
+          TextField(
+            controller: ctl,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Importe a usar', prefixText: '\$ '),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'auto'), child: const Text('Usar automático')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'ok'), child: const Text('Guardar')),
+        ],
+      ),
+    );
+    if (r == 'auto') {
+      p.ajustesManuales.remove(c.clave);
+    } else if (r == 'ok') {
+      final v = double.tryParse(ctl.text.replaceAll(',', ''));
+      if (v == null) return;
+      if ((v - c.automatico).abs() < 0.005) {
+        p.ajustesManuales.remove(c.clave);
+      } else {
+        p.ajustesManuales[c.clave] = v;
+      }
+    } else {
+      return;
+    }
+    widget.onCambio();
   }
 
   Widget _fila(String a, String b, {bool negrita = false, bool grande = false}) {

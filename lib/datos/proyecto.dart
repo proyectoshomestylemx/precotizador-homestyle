@@ -1,5 +1,6 @@
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
+import '../motor/extras.dart';
 import '../motor/tramos.dart';
 
 class AccesorioElegido {
@@ -18,6 +19,7 @@ class Proyecto {
   String nombre;
   String cliente;
   String producto;
+  String paquete;
   DateTime fecha;
   Acabado acabado;
   String ciudad;
@@ -27,7 +29,12 @@ class Proyecto {
   double? horasDiseno;
   List<Tramo> tramos;
   List<AccesorioElegido> accesorios;
-  double margen; // 0.0 = 0 %
+  Cubierta cubierta;
+  Extras extras;
+  CadenaComercial cadena;
+
+  /// Importe manual por concepto del desglose (sustituye el automático).
+  Map<String, double> ajustesManuales;
   double descuento;
   double tasaIva;
 
@@ -36,6 +43,7 @@ class Proyecto {
     this.nombre = '',
     this.cliente = '',
     this.producto = 'Cocina',
+    this.paquete = '',
     DateTime? fecha,
     required this.acabado,
     required this.ciudad,
@@ -45,12 +53,19 @@ class Proyecto {
     this.horasDiseno,
     List<Tramo>? tramos,
     List<AccesorioElegido>? accesorios,
-    this.margen = 0,
+    Cubierta? cubierta,
+    Extras? extras,
+    CadenaComercial? cadena,
+    Map<String, double>? ajustesManuales,
     this.descuento = 0,
     this.tasaIva = 0.08,
   })  : fecha = fecha ?? DateTime.now(),
         tramos = tramos ?? [],
-        accesorios = accesorios ?? [];
+        accesorios = accesorios ?? [],
+        cubierta = cubierta ?? Cubierta(),
+        extras = extras ?? Extras(),
+        cadena = cadena ?? CadenaComercial(),
+        ajustesManuales = ajustesManuales ?? {};
 
   factory Proyecto.nuevo(Modelo m) {
     final l = m.linea('Melam. Text.') ?? m.lineasCotizables.first;
@@ -69,6 +84,7 @@ class Proyecto {
         'nombre': nombre,
         'cliente': cliente,
         'producto': producto,
+        'paquete': paquete,
         'fecha': fecha.toIso8601String(),
         'acabado': acabado.toJson(),
         'ciudad': ciudad,
@@ -78,47 +94,74 @@ class Proyecto {
         'horasDiseno': horasDiseno,
         'tramos': tramos.map((t) => t.toJson()).toList(),
         'accesorios': accesorios.map((a) => a.toJson()).toList(),
-        'margen': margen,
+        'cubierta': cubierta.toJson(),
+        'extras': extras.toJson(),
+        'cadena': cadena.toJson(),
+        'ajustesManuales': ajustesManuales,
         'descuento': descuento,
         'tasaIva': tasaIva,
       };
 
-  factory Proyecto.fromJson(Map<String, dynamic> j) => Proyecto(
-        id: j['id'],
-        nombre: j['nombre'] ?? '',
-        cliente: j['cliente'] ?? '',
-        producto: j['producto'] ?? 'Cocina',
-        fecha: DateTime.tryParse(j['fecha'] ?? '') ?? DateTime.now(),
-        acabado: Acabado.fromJson(j['acabado']),
-        ciudad: j['ciudad'],
-        unidad: j['unidad'],
-        sistemaBisagras: j['sistemaBisagras'] ?? 'Estándar',
-        incluirInstalacion: j['incluirInstalacion'] ?? true,
-        horasDiseno: (j['horasDiseno'] as num?)?.toDouble(),
-        tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
-        accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
-        margen: (j['margen'] as num?)?.toDouble() ?? 0,
-        descuento: (j['descuento'] as num?)?.toDouble() ?? 0,
-        tasaIva: (j['tasaIva'] as num?)?.toDouble() ?? 0.08,
-      );
+  factory Proyecto.fromJson(Map<String, dynamic> j) {
+    // Versión 1.0 guardaba un solo "margen": pasa a contribución.
+    final cadena = j['cadena'] != null
+        ? CadenaComercial.fromJson(j['cadena'])
+        : CadenaComercial(contribucion: (j['margen'] as num?)?.toDouble() ?? 0);
+    return Proyecto(
+      id: j['id'],
+      nombre: j['nombre'] ?? '',
+      cliente: j['cliente'] ?? '',
+      producto: j['producto'] ?? 'Cocina',
+      paquete: j['paquete'] ?? '',
+      fecha: DateTime.tryParse(j['fecha'] ?? '') ?? DateTime.now(),
+      acabado: Acabado.fromJson(j['acabado']),
+      ciudad: j['ciudad'],
+      unidad: j['unidad'],
+      sistemaBisagras: j['sistemaBisagras'] ?? 'Estándar',
+      incluirInstalacion: j['incluirInstalacion'] ?? true,
+      horasDiseno: (j['horasDiseno'] as num?)?.toDouble(),
+      tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
+      accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
+      cubierta: Cubierta.fromJson(j['cubierta']),
+      extras: Extras.fromJson(j['extras']),
+      cadena: cadena,
+      ajustesManuales: ((j['ajustesManuales'] ?? {}) as Map).map((k, v) => MapEntry(k.toString(), (v as num).toDouble())),
+      descuento: (j['descuento'] as num?)?.toDouble() ?? 0,
+      tasaIva: (j['tasaIva'] as num?)?.toDouble() ?? 0.08,
+    );
+  }
+
+  double get piesInferiores => tramos
+      .where((t) => t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla)
+      .fold(0.0, (a, t) => a + t.largoPies);
 
   /// Pies lineales de referencia: el mayor entre inferiores+isla y superiores.
   double get piesLineales {
-    double inf = 0, sup = 0;
-    for (final t in tramos) {
-      if (t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla) inf += t.largoPies;
-      if (t.tipo == TipoTramo.superior) sup += t.largoPies;
-    }
-    return inf > sup ? inf : sup;
+    final sup = tramos.where((t) => t.tipo == TipoTramo.superior).fold(0.0, (a, t) => a + t.largoPies);
+    return piesInferiores > sup ? piesInferiores : sup;
   }
+}
+
+/// Un concepto del costo, con su importe automático y el aplicado.
+class Concepto {
+  final String clave;
+  final String nombre;
+  final String grupo;
+  final double automatico;
+  final double aplicado;
+  final String formula;
+  Concepto(this.clave, this.nombre, this.grupo, this.automatico, this.aplicado, [this.formula = '']);
+  bool get manual => (aplicado - automatico).abs() > 0.004;
 }
 
 class Cotizacion {
   final Proyecto proyecto;
   final Desglose desglose;
   final ResultadoCalculo resultado;
+  final ResultadoExtras extras;
+  final List<Concepto> conceptos;
   final Precio precio;
-  Cotizacion(this.proyecto, this.desglose, this.resultado, this.precio);
+  Cotizacion(this.proyecto, this.desglose, this.resultado, this.extras, this.conceptos, this.precio);
 
   factory Cotizacion.calcular(Modelo m, Proyecto p) {
     final d = Despiece(m).desglosar(p.tramos, p.acabado);
@@ -135,17 +178,102 @@ class Cotizacion {
         incluirInstalacion: p.incluirInstalacion,
       ),
     );
-    final hayPiezas = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty || acc > 0;
-    final costo = hayPiezas ? r.costoTotal : 0.0;
+    final linea = m.linea(p.acabado.linea);
+    final hoja = linea == null ? null : m.precios['${linea.tipoPrecio} ${p.acabado.color}'];
+    final ex = MotorExtras(m).calcular(p.extras, p.cubierta,
+        piesInferiores: p.piesInferiores, precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32);
+
+    final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty;
+    final conceptos = <Concepto>[];
+    double aplicar(String clave, double auto) => p.ajustesManuales[clave] ?? auto;
+
+    // Gabinetería: conceptos del resumen del Excel (gastos administrativos se recalculan).
+    if (hayGabinetes) {
+      double baseAdmin = 0;
+      for (final e in r.resumen.conceptos.entries) {
+        if (e.key == 'Gastos administrativos') continue;
+        final v = aplicar(e.key, e.value);
+        conceptos.add(Concepto(e.key, e.key, 'Gabinetería (Excel)', e.value, v));
+        if (e.key != 'Gastos de viaje') baseAdmin += v;
+      }
+      final adminAuto = baseAdmin * (m.op['gastosAdmin'] ?? 0);
+      conceptos.add(Concepto('Gastos administrativos', 'Gastos administrativos', 'Gabinetería (Excel)', adminAuto,
+          aplicar('Gastos administrativos', adminAuto), '${((m.op['gastosAdmin'] ?? 0) * 100).toStringAsFixed(0)} % de los costos'));
+    }
+    if (acc > 0) conceptos.add(Concepto('accesorios', 'Accesorios (precio de lista)', 'Accesorios', acc, aplicar('accesorios', acc)));
+    for (final x in ex.partidas) {
+      conceptos.add(Concepto(x.clave, x.concepto, 'Extras', x.importe, aplicar(x.clave, x.importe), x.formula));
+    }
+    for (final x in ex.cubierta) {
+      if (p.cubierta.modo == 'proveedorVenta' && x.clave == 'cubiertaProveedor') continue;
+      conceptos.add(Concepto(x.clave, x.concepto, 'Cubierta', x.importe, aplicar(x.clave, x.importe), x.formula));
+    }
+    final costo = conceptos.fold(0.0, (a, c) => a + c.aplicado);
     return Cotizacion(
       p,
       d,
       r,
-      Precio(costo: costo, margen: p.margen, descuento: p.descuento, tasaIva: p.tasaIva, pagos: m.pagos),
+      ex,
+      conceptos,
+      Precio(
+        costo: costo,
+        cadena: p.cadena,
+        ventaDirecta: ex.ventaDirectaCubierta,
+        descuento: p.descuento,
+        tasaIva: p.tasaIva,
+        pagos: m.pagos,
+      ),
     );
   }
 
-  bool get vacia => desglose.gabinetes.isEmpty && desglose.paneles.isEmpty && proyecto.accesorios.isEmpty;
+  bool get vacia => conceptos.isEmpty && precio.ventaDirecta == 0;
   double get costo => precio.costo;
   double? get costoPorPie => proyecto.piesLineales > 0 ? costo / proyecto.piesLineales : null;
+}
+
+/// Paquetes de inicio del precotizador anterior, traducidos a líneas del Excel.
+class Paquete {
+  final String id, nombre, descripcion;
+  final Acabado acabado;
+  final Acabado? superiores;
+  final String cierre;
+  final String cubierta;
+  final String zoclo;
+  const Paquete(this.id, this.nombre, this.descripcion, this.acabado, this.superiores, this.cierre, this.cubierta, this.zoclo);
+}
+
+List<Paquete> paquetes(Modelo m) {
+  Acabado? ac(String linea, String marca, {String jal = 'Ninguna', String modelo = ''}) {
+    final l = m.linea(linea);
+    if (l == null) return null;
+    final mk = l.marcas.where((x) => x.nombre == marca && x.colores.isNotEmpty);
+    final marcaSel = mk.isNotEmpty ? mk.first : l.marcas.firstWhere((x) => x.colores.isNotEmpty);
+    return Acabado(linea: l.nombre, marca: marcaSel.nombre, color: marcaSel.colores.first, jaladera: jal, modeloJaladera: modelo);
+  }
+
+  final hh = m.jaladerasHandyHome.isNotEmpty ? m.jaladerasHandyHome.first : '';
+  final integ = m.jaladerasIntegradas.isNotEmpty ? m.jaladerasIntegradas.first : '';
+  final out = <Paquete>[];
+  final oro = ac('Melam. Text.', 'ARAUCO', jal: 'HandyHome', modelo: hh);
+  final blanco = ac('Melam. Blanca', 'BestBoard', jal: 'HandyHome', modelo: hh);
+  if (oro != null) out.add(Paquete('oro', 'Oro', 'Arauco abajo, blanco arriba, formaica, cierre sencillo', oro, blanco, 'Estándar', 'formaica', 'formaica'));
+  final plat = ac('Melam. Text.', 'Vesto', jal: 'Integrada', modelo: integ);
+  if (plat != null) out.add(Paquete('platino', 'Platino', 'Vesto, jaladera integrada, superficie sólida, cierre lento', plat, null, 'Lento', 'solidaBlanca', 'aluminio'));
+  final diam = ac('MDF HG', 'GIZIR');
+  if (diam != null) out.add(Paquete('diamante', 'Diamante', 'MDF Gizir, push, cuarzo de color, cierre lento', diam, null, 'Lento', 'cuarzoColor', 'aluminio'));
+  return out;
+}
+
+void aplicarPaquete(Proyecto p, Paquete k) {
+  p.paquete = k.id;
+  p.acabado = k.acabado.copia();
+  for (final t in p.tramos) {
+    if (t.tipo != TipoTramo.panel) t.cierre = k.cierre;
+    t.acabado = (t.tipo == TipoTramo.superior && k.superiores != null) ? k.superiores!.copia() : null;
+  }
+  p.cubierta.tipo = k.cubierta;
+  if (p.cubierta.tramos.isEmpty && p.piesInferiores > 0) {
+    p.cubierta.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(p.piesInferiores.toStringAsFixed(2))));
+  }
+  p.extras.zoclo = k.zoclo;
 }

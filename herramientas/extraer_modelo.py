@@ -1,4 +1,6 @@
-import openpyxl,sys,json,warnings,datetime,re
+import openpyxl,sys,json,warnings,datetime,re,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+from extras import EXTRAS
 warnings.filterwarnings('ignore')
 src,out=sys.argv[1],sys.argv[2]
 wb=openpyxl.load_workbook(src,data_only=True,keep_vba=True)
@@ -82,12 +84,12 @@ for cat_,row in [('Campana',7),('Parrilla',12),('Tarja',17),('Llave mezcladora',
         m=pad.cell(row,c).value
         if m: acc.append(dict(tipo=cat_,modelo=str(m),precio=num(pad.cell(row+1,c).value)))
 modelo=dict(
- version='1.0.0',fecha=datetime.date.today().isoformat(),
+ version=sys.argv[3] if len(sys.argv)>3 else '1.1.0',fecha=datetime.date.today().isoformat(),
  fuente=dict(archivo='Cotizador 6.68.xlsm',versionExcel=str(wb['INI']['A28'].value),preciosActualizados=str(ppp['C5'].value)[:10],sueldosActualizados=str(lds['C5'].value)[:10]),
  operacion=dict(horasDia=num(lds['F6'].value),horasMes=206.4,porcIndirecto=0.5,merma=0.03,gastosAdmin=0.03,maquinariaInversion=440000,maquinariaHorasVida=48*4.3*12*10,
    rentaMensual=0,serviciosMensuales=6000,horasDiseno=20,horasVentas=2,precioCombustible=20,factorHorasProduccion=1.5,factorJaladeraIntegrada=1.1,factorCubrecanto=1.05),
  comercial=dict(tiposPrecio=[dict(nombre='Costo (margen 0%)',markup=0),dict(nombre='Normal (MSI)',markup=1.05),dict(nombre='Efectivo',markup=0.9),dict(nombre='Constructora',markup=0.75)],
    comision=0.03,iva=[0,0.08,0.16],ivaDefault=0.08,pagos=[0.6,0.3,0.1],vigenciaDias=15),
- refs=refs,precios=precios,lineas=lineas,chapacintas=chap,jaladeras=jal,ciudades=ciudades,unidades=unidades,sueldos=sueldos,accesoriosVenta=acc,catalogo=cat)
+ refs=refs,precios=precios,lineas=lineas,chapacintas=chap,jaladeras=jal,ciudades=ciudades,unidades=unidades,sueldos=sueldos,accesoriosVenta=acc,catalogo=cat,extras=EXTRAS)
 json.dump(modelo,open(out,'w'),ensure_ascii=False,indent=1)
 print(len(precios),len(lineas),[ (l['nombre'],len(l['marcas']),sum(len(m['colores']) for m in l['marcas'])) for l in lineas],len(chap),len(cat),len(sueldos),len(acc),ciudades[:2],unidades)

@@ -71,12 +71,14 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
       pw.Text('Alcance', style: h),
       for (final t in p.tramos) pw.Bullet(text: descTramo(t)),
       for (final a in p.accesorios) pw.Bullet(text: '${a.tipo} ${a.modelo} × ${numero(a.cant)}'),
+      for (final x in cot.extras.cubierta.take(1)) pw.Bullet(text: x.concepto.split(' · ').first),
+      for (final x in cot.extras.partidas.where((x) => x.clave != 'mermaExtras'))
+        pw.Bullet(text: '${x.concepto}: ${numero(x.cantidad)} ${x.unidad}'),
       pw.SizedBox(height: 10),
       if (interno) ...[
         pw.Text('Desglose de costos', style: h),
-        for (final e in r.resumen.conceptos.entries)
-          if (e.value.abs() > 0.004) fila(e.key, dinero(e.value)),
-        if (r.accesoriosVenta > 0) fila('Accesorios (precio de lista)', dinero(r.accesoriosVenta)),
+        for (final c in cot.conceptos)
+          if (c.aplicado.abs() > 0.004) fila(c.manual ? '${c.nombre} (manual)' : c.nombre, dinero(c.aplicado)),
         fila('Costo total (margen 0 %)', dinero(cot.costo), bold: true),
         pw.SizedBox(height: 10),
         pw.Text('Módulos', style: h),
@@ -92,7 +94,7 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
         pw.SizedBox(height: 10),
       ],
       pw.Text('Inversión estimada', style: h),
-      if (interno && p.margen != 0) fila('Margen (${numero(p.margen * 100)} %)', dinero(pr.costo * p.margen)),
+      if (interno && !p.cadena.esCosto) fila('Factor comercial sobre costo', '× ${pr.factor.toStringAsFixed(3)}'),
       if (p.descuento != 0) fila('Descuento', '- ${dinero(p.descuento)}'),
       fila('Subtotal', dinero(pr.subtotal), bold: true),
       fila('IVA ${numero(p.tasaIva * 100)} %', dinero(pr.iva)),

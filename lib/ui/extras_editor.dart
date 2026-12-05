@@ -1,0 +1,160 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../datos/proyecto.dart';
+import '../modelo/modelo.dart';
+import '../motor/extras.dart';
+import 'acabado_editor.dart';
+
+/// Campo numérico que conserva lo que el usuario escribe.
+class CampoNum extends StatefulWidget {
+  final String label;
+  final double valor;
+  final String? sufijo;
+  final String? prefijo;
+  final ValueChanged<double> onChanged;
+  final bool vacioEnCero;
+  const CampoNum(this.label, this.valor, this.onChanged, {super.key, this.sufijo, this.prefijo, this.vacioEnCero = true});
+  @override
+  State<CampoNum> createState() => _CampoNumState();
+}
+
+class _CampoNumState extends State<CampoNum> {
+  late final TextEditingController _c = TextEditingController(text: _txt(widget.valor));
+
+  String _txt(double v) {
+    if (v == 0 && widget.vacioEnCero) return '';
+    var t = v.toStringAsFixed(3);
+    t = t.replaceFirst(RegExp(r'\.?0+$'), '');
+    return t;
+  }
+
+  @override
+  void didUpdateWidget(CampoNum old) {
+    super.didUpdateWidget(old);
+    final actual = double.tryParse(_c.text.replaceAll(',', '')) ?? 0;
+    if ((actual - widget.valor).abs() > 1e-9) _c.text = _txt(widget.valor);
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]'))],
+        decoration: InputDecoration(labelText: widget.label, suffixText: widget.sufijo, prefixText: widget.prefijo, isDense: true),
+        onChanged: (v) => widget.onChanged(double.tryParse(v) ?? 0),
+      );
+}
+
+Widget filaCampos(List<Widget> xs) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < xs.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: xs[i])],
+      ]),
+    );
+
+/// Captura de cubierta y partidas que el Excel no calcula (backsplash, lambrín, luz, zoclo, repisas, ménsulas).
+class ExtrasEditor extends StatelessWidget {
+  final Modelo modelo;
+  final Proyecto proyecto;
+  final void Function(VoidCallback) onCambio;
+  const ExtrasEditor({super.key, required this.modelo, required this.proyecto, required this.onCambio});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = proyecto.cubierta;
+    final e = proyecto.extras;
+    final tt = Theme.of(context).textTheme;
+    final cubiertas = {'ninguna': 'Sin cubierta', for (final x in modelo.extraLista('cubiertas')) x['id'] as String: x['nombre'] as String};
+    final backs = {'ninguno': 'Sin backsplash', for (final x in modelo.extraLista('backsplash')) x['id'] as String: x['nombre'] as String};
+    final zoclos = {for (final x in modelo.extraLista('zoclo')) x['id'] as String: x['nombre'] as String};
+    if (zoclos.isEmpty) zoclos['ninguno'] = 'Sin zoclo';
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Cubierta', style: tt.titleSmall),
+      const SizedBox(height: 8),
+      filaCampos([
+        desplegable<String>('Material', cubiertas.containsKey(c.tipo) ? c.tipo : 'ninguna', cubiertas, (v) => onCambio(() {
+              c.tipo = v;
+              if (v != 'ninguna' && c.tramos.isEmpty && proyecto.piesInferiores > 0) {
+                c.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(proyecto.piesInferiores.toStringAsFixed(2))));
+              }
+            })),
+        if (c.tipo != 'ninguna')
+          desplegable<String>('Cómo se calcula', c.modo, const {
+            'automatico': 'Automático por medidas',
+            'proveedorCosto': 'Cotización de proveedor (costo)',
+            'proveedorVenta': 'Cotización de proveedor (precio final)',
+          }, (v) => onCambio(() => c.modo = v)),
+      ]),
+      if (c.tipo != 'ninguna' && c.modo == 'automatico') ...[
+        for (var i = 0; i < c.tramos.length; i++)
+          Row(children: [
+            Expanded(
+                child: filaCampos([
+              CampoNum('Largo', c.tramos[i].largo, (v) => onCambio(() => c.tramos[i].largo = v), sufijo: 'ft', key: ValueKey('cl$i')),
+              CampoNum('Fondo', c.tramos[i].fondo, (v) => onCambio(() => c.tramos[i].fondo = v), sufijo: 'ft', key: ValueKey('cf$i')),
+              CampoNum('Nariz', c.tramos[i].nariz, (v) => onCambio(() => c.tramos[i].nariz = v), sufijo: 'ft', key: ValueKey('cn$i')),
+              CampoNum('Cascada', c.tramos[i].cascada, (v) => onCambio(() => c.tramos[i].cascada = v), sufijo: 'ft', key: ValueKey('cc$i')),
+            ])),
+            IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => c.tramos.removeAt(i))),
+          ]),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: const Text('Agregar tramo de cubierta'),
+            onPressed: () => onCambio(() => c.tramos.add(TramoCubierta(nombre: 'Tramo ${c.tramos.length + 1}'))),
+          ),
+        ),
+        Text('Fondo normal 2.125 ft (25.5"). Isla: captura su fondo real.', style: tt.bodySmall),
+        const SizedBox(height: 8),
+      ],
+      if (c.tipo != 'ninguna' && c.modo != 'automatico')
+        filaCampos([
+          CampoNum('Importe del proveedor', c.importeProveedor, (v) => onCambio(() => c.importeProveedor = v), prefijo: '\$ '),
+          desplegable<String>('Moneda', c.monedaProveedor, const {'MXN': 'MXN', 'USD': 'USD'}, (v) => onCambio(() => c.monedaProveedor = v)),
+        ]),
+      if (c.tipo != 'ninguna')
+        filaCampos([
+          CampoNum('Mano de obra cubierta', c.manoObra, (v) => onCambio(() => c.manoObra = v), prefijo: '\$ '),
+          CampoNum('Otros cubierta', c.otros, (v) => onCambio(() => c.otros = v), prefijo: '\$ '),
+          CampoNum('Tipo de cambio', c.tipoCambio ?? modelo.extra('tipoCambio', 22), (v) => onCambio(() => c.tipoCambio = v > 0 ? v : null),
+              prefijo: '\$ '),
+        ]),
+      const Divider(height: 24),
+      Text('Complementos', style: tt.titleSmall),
+      const SizedBox(height: 8),
+      filaCampos([
+        desplegable<String>('Backsplash', backs.containsKey(e.backsplash) ? e.backsplash : 'ninguno', backs, (v) => onCambio(() => e.backsplash = v)),
+        if (e.backsplash != 'ninguno') CampoNum('Área backsplash', e.backsplashPie2, (v) => onCambio(() => e.backsplashPie2 = v), sufijo: 'ft²'),
+      ]),
+      filaCampos([
+        desplegable<String>('Zoclo', zoclos.containsKey(e.zoclo) ? e.zoclo : zoclos.keys.first, zoclos, (v) => onCambio(() => e.zoclo = v)),
+        CampoNum('Lambrín', e.lambrinPie2, (v) => onCambio(() => e.lambrinPie2 = v), sufijo: 'ft²'),
+        CampoNum('Iluminación LED', e.iluminacionM, (v) => onCambio(() => e.iluminacionM = v), sufijo: 'm'),
+      ]),
+      for (var i = 0; i < e.complementos.length; i++)
+        Row(children: [
+          Expanded(
+            child: filaCampos([
+              desplegable<String>('Pieza', e.complementos[i].tipo, const {'repisa': 'Repisa', 'mensula': 'Ménsula'},
+                  (v) => onCambio(() => e.complementos[i].tipo = v)),
+              CampoNum('Ancho', e.complementos[i].ancho, (v) => onCambio(() => e.complementos[i].ancho = v), sufijo: 'in', key: ValueKey('xa$i')),
+              CampoNum('Fondo', e.complementos[i].fondo, (v) => onCambio(() => e.complementos[i].fondo = v), sufijo: 'in', key: ValueKey('xf$i')),
+              CampoNum('Cant.', e.complementos[i].cant, (v) => onCambio(() => e.complementos[i].cant = v), key: ValueKey('xc$i')),
+            ]),
+          ),
+          IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => e.complementos.removeAt(i))),
+        ]),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Agregar repisa o ménsula'),
+          onPressed: () => onCambio(() => e.complementos.add(Complemento())),
+        ),
+      ),
+    ]);
+  }
+}

@@ -4,6 +4,7 @@ import '../datos/proyecto.dart';
 import '../datos/repositorio.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
+import 'extras_editor.dart';
 import 'formato.dart';
 import 'pdf.dart';
 import 'resultado.dart';
@@ -170,6 +171,22 @@ class _ProyectoPageState extends State<ProyectoPage> {
           onChanged: (v) => _cambio(() => p.incluirInstalacion = v),
         ),
       ]),
+      _seccion('Paquete de inicio (opcional)', [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final k in paquetes(m))
+            Tooltip(
+              message: k.descripcion,
+              child: ChoiceChip(
+                label: Text(k.nombre),
+                selected: p.paquete == k.id,
+                onSelected: (_) => _cambio(() => aplicarPaquete(p, k)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Text('Aplica acabado, cierre de bisagras, cubierta y zoclo. Después puedes cambiar cualquier cosa.',
+            style: Theme.of(context).textTheme.bodySmall),
+      ]),
       _seccion('Acabado del proyecto', [
         AcabadoEditor(modelo: m, acabado: p.acabado, onChanged: (a) => _cambio(() => p.acabado = a)),
       ]),
@@ -193,6 +210,9 @@ class _ProyectoPageState extends State<ProyectoPage> {
           for (final t in TipoTramo.values)
             ActionChip(avatar: Icon(_icono(t), size: 18), label: Text(t.titulo), onPressed: () => _agregar(t)),
         ]),
+      ]),
+      _seccion('Cubierta y complementos', [
+        ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio),
       ]),
       _seccion('Accesorios (precio de lista)', [
         for (var i = 0; i < p.accesorios.length; i++)

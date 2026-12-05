@@ -341,17 +341,49 @@ class Motor {
   }
 }
 
-/// Precio de venta a partir del costo. Con margen 0 % el precio es el costo.
+/// Cadena comercial configurable (misma estructura del precotizador anterior).
+/// Con todo en 0 % el precio es igual al costo.
+class CadenaComercial {
+  double administracion, reserva, contribucion, ajusteComercial;
+  CadenaComercial({this.administracion = 0, this.reserva = 0, this.contribucion = 0, this.ajusteComercial = 0});
+  bool get esCosto => administracion == 0 && reserva == 0 && contribucion == 0 && ajusteComercial == 0;
+  Map<String, dynamic> toJson() =>
+      {'administracion': administracion, 'reserva': reserva, 'contribucion': contribucion, 'ajusteComercial': ajusteComercial};
+  factory CadenaComercial.fromJson(Map<String, dynamic>? j) => CadenaComercial(
+        administracion: (j?['administracion'] as num?)?.toDouble() ?? 0,
+        reserva: (j?['reserva'] as num?)?.toDouble() ?? 0,
+        contribucion: (j?['contribucion'] as num?)?.toDouble() ?? 0,
+        ajusteComercial: (j?['ajusteComercial'] as num?)?.toDouble() ?? 0,
+      );
+}
+
+/// Precio de venta a partir del costo.
 class Precio {
-  final double costo;
-  final double margen; // 0.0 = 0 %
+  final double costo; // costo sujeto a la cadena comercial
+  final CadenaComercial cadena;
+  final double ventaDirecta; // importes que ya son precio final (cubierta de proveedor)
   final double descuento;
   final double tasaIva;
   final List<double> pagos;
-  Precio({required this.costo, this.margen = 0, this.descuento = 0, required this.tasaIva, required this.pagos});
-  double get subtotal => _r2(costo * (1 + margen) - descuento);
+  Precio({
+    required this.costo,
+    required this.cadena,
+    this.ventaDirecta = 0,
+    this.descuento = 0,
+    required this.tasaIva,
+    required this.pagos,
+  });
+  double get administracion => costo * cadena.administracion;
+  double get reserva => (costo + administracion) * cadena.reserva;
+  double get costoProtegido => costo + administracion + reserva;
+  double get contribucion => costoProtegido * cadena.contribucion;
+  double get subtotalAntesAjuste => costoProtegido + contribucion;
+  double get ajusteComercial => subtotalAntesAjuste * cadena.ajusteComercial;
+  double get precioCarpinteria => _r2(subtotalAntesAjuste + ajusteComercial);
+  double get subtotal => _r2(precioCarpinteria + ventaDirecta - descuento);
   double get iva => _r2(subtotal * tasaIva);
   double get total => subtotal + iva;
+  double get factor => costo > 0 ? precioCarpinteria / costo : 1;
   List<double> get montosPagos {
     final out = <double>[];
     double acum = 0;

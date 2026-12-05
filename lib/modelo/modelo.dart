@@ -120,6 +120,23 @@ class Modelo {
   final List<double> pagos;
   final int vigenciaDias;
 
+  /// Tarifas de partidas que el Excel no calcula (cubierta, backsplash, etc.).
+  Map<String, dynamic> get extras => (raw['extras'] as Map?)?.cast<String, dynamic>() ?? const {};
+  double extra(String ruta, [double def = 0]) {
+    dynamic v = extras;
+    for (final k in ruta.split('.')) {
+      if (v is Map && v.containsKey(k)) {
+        v = v[k];
+      } else {
+        return def;
+      }
+    }
+    return _d(v);
+  }
+
+  List<Map<String, dynamic>> extraLista(String k) =>
+      ((extras[k] as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+
   Modelo._(
       this.raw,
       this.version,
