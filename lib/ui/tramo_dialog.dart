@@ -121,7 +121,7 @@ class _TramoEditorState extends State<_TramoEditor> {
         ]),
         if (t.tipo == TipoTramo.inferior) ...[
           const SizedBox(height: 12),
-          _contador('Esquineros (BC45)', t.esquineros, (v) => setState(() => t.esquineros = v)),
+          _contador('Esquineros 36" × 36"', t.esquineros, (v) => setState(() => t.esquineros = v)),
         ],
       ],
       if (t.tipo == TipoTramo.isla) ...[

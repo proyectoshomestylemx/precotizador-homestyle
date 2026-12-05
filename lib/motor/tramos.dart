@@ -229,9 +229,11 @@ class Despiece {
           final fondo = t.tipo == TipoTramo.isla ? 24.0 : t.fondo;
           var resto = t.largoPulg;
           if (t.tipo == TipoTramo.inferior && t.esquineros > 0) {
-            final esq = _porCodigo('BC45') ?? esquineros.first;
+            // Esquinero de 36" × 36" (Easy Reach): ocupa 36" de este muro y 36" del otro.
+            final esq = _porCodigo('ER36') ?? _porCodigo('BC45') ?? esquineros.first;
+            final nominal = double.tryParse(RegExp(r'\d+').firstMatch(esq.codigo)?.group(0) ?? '') ?? esq.ancho;
             gab(esq, t.esquineros.toDouble());
-            resto -= esq.ancho * t.esquineros;
+            resto -= nominal * t.esquineros;
           }
           if (t.tarja > 0) {
             final sb = _porCodigo('SB${t.tarja}');
