@@ -108,10 +108,10 @@ class ExtrasEditor extends StatelessWidget {
           Row(children: [
             Expanded(
                 child: filaCampos([
-              CampoNum('Largo', c.tramos[i].largo, (v) => onCambio(() => c.tramos[i].largo = v), sufijo: 'ft', key: ValueKey('cl$i')),
-              CampoNum('Fondo', c.tramos[i].fondo, (v) => onCambio(() => c.tramos[i].fondo = v), sufijo: 'ft', key: ValueKey('cf$i')),
-              CampoNum('Nariz', c.tramos[i].nariz, (v) => onCambio(() => c.tramos[i].nariz = v), sufijo: 'ft', key: ValueKey('cn$i')),
-              CampoNum('Cascada', c.tramos[i].cascada, (v) => onCambio(() => c.tramos[i].cascada = v), sufijo: 'ft', key: ValueKey('cc$i')),
+              CampoNum('Largo', c.tramos[i].largo * 12, (v) => onCambio(() => c.tramos[i].largo = v / 12), sufijo: 'in', key: ValueKey('cl$i')),
+              CampoNum('Fondo', c.tramos[i].fondo * 12, (v) => onCambio(() => c.tramos[i].fondo = v / 12), sufijo: 'in', key: ValueKey('cf$i')),
+              CampoNum('Nariz', c.tramos[i].nariz * 12, (v) => onCambio(() => c.tramos[i].nariz = v / 12), sufijo: 'in', key: ValueKey('cn$i')),
+              CampoNum('Cascada', c.tramos[i].cascada * 12, (v) => onCambio(() => c.tramos[i].cascada = v / 12), sufijo: 'in', key: ValueKey('cc$i')),
             ])),
             IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => c.tramos.removeAt(i))),
           ]),
@@ -123,7 +123,7 @@ class ExtrasEditor extends StatelessWidget {
             onPressed: () => onCambio(() => c.tramos.add(TramoCubierta(nombre: 'Tramo ${c.tramos.length + 1}'))),
           ),
         ),
-        Text('Fondo normal 2.125 ft (25.5"). Isla: captura su fondo real.', style: tt.bodySmall),
+        Text('Medidas en pulgadas. Fondo normal 25.5". Nariz = largo del canto visto. En isla captura su fondo real.', style: tt.bodySmall),
         const SizedBox(height: 8),
       ],
       if (c.tipo != 'ninguna')

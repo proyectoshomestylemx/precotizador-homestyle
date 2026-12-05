@@ -22,7 +22,7 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
 6. Cualquier concepto del desglose acepta un importe manual (toca el concepto).
 7. El resultado principal es el **costo total con margen 0 %**. La cadena comercial
    (administración, reserva, contribución y ajuste comercial) está en 0 % por defecto. Atajos:
-   "Excel normal (MSI)" = contribución 105 %, y "Cadena precotizador" = 5 % / 5 % / 75 % / 23 %.
+   "Excel normal (MSI)" = contribución 105 %, y "Base del precotizador" = 5 % / 5 % / 75 % / 23 %, y "Como su proyecto actual" = 5 % / 5 % / 110 % (factor 2.315).
 8. Paquetes Oro, Platino y Diamante: aplican acabado, cierre, cubierta y zoclo de inicio.
 
 ## Verificación contra el Excel

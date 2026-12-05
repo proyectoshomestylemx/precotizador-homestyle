@@ -245,7 +245,8 @@ class _ResultadoViewState extends State<ResultadoView> {
     return {
       'Costo 0 %': CadenaComercial(),
       'Excel normal (MSI)': CadenaComercial(contribucion: 1.05),
-      if (g != null) 'Cadena precotizador': CadenaComercial.fromJson(g.cast<String, dynamic>()),
+      if (g != null) 'Base del precotizador (5 / 5 / 75 / 23 %)': CadenaComercial.fromJson(g.cast<String, dynamic>()),
+      'Como su proyecto actual (5 / 5 / 110 %)': CadenaComercial(administracion: 0.05, reserva: 0.05, contribucion: 1.10),
     };
   }
 
