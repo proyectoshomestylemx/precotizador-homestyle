@@ -45,6 +45,7 @@ class Muro {
   Punta izquierda;
   Punta derecha;
   bool inferiores;
+  double fondoInferior;
   int tarja;
   int cajoneras;
   double huecoInferior; // estufa u otro hueco en medio, solo abajo
@@ -54,6 +55,8 @@ class Muro {
   double sinSuperior; // pulgadas sin superiores (repisa, campana, ventana)
   String cierre;
   Acabado? acabadoSuperior; // null = acabado del proyecto
+  bool vistaTecho; // vista de 4″ arriba de los superiores (hasta el plafón)
+  bool ajustesAuto; // un ajuste de 3″ en cada punta contra pared
 
   Muro({
     this.nombre = 'Muro',
@@ -61,6 +64,7 @@ class Muro {
     Punta? izquierda,
     Punta? derecha,
     this.inferiores = true,
+    this.fondoInferior = 24,
     this.tarja = 0,
     this.cajoneras = 0,
     this.huecoInferior = 0,
@@ -70,6 +74,8 @@ class Muro {
     this.sinSuperior = 0,
     this.cierre = 'Estándar',
     this.acabadoSuperior,
+    this.vistaTecho = true,
+    this.ajustesAuto = true,
   })  : izquierda = izquierda ?? Punta(),
         derecha = derecha ?? Punta();
 
@@ -79,6 +85,7 @@ class Muro {
         'izquierda': izquierda.toJson(),
         'derecha': derecha.toJson(),
         'inferiores': inferiores,
+        'fondoInferior': fondoInferior,
         'tarja': tarja,
         'cajoneras': cajoneras,
         'huecoInferior': huecoInferior,
@@ -88,6 +95,8 @@ class Muro {
         'sinSuperior': sinSuperior,
         'cierre': cierre,
         'acabadoSuperior': acabadoSuperior?.toJson(),
+        'vistaTecho': vistaTecho,
+        'ajustesAuto': ajustesAuto,
       };
 
   factory Muro.fromJson(Map<String, dynamic> j) => Muro(
@@ -96,6 +105,7 @@ class Muro {
         izquierda: Punta.fromJson(j['izquierda']),
         derecha: Punta.fromJson(j['derecha']),
         inferiores: j['inferiores'] ?? true,
+        fondoInferior: (j['fondoInferior'] as num?)?.toDouble() ?? 24,
         tarja: (j['tarja'] as num?)?.toInt() ?? 0,
         cajoneras: (j['cajoneras'] as num?)?.toInt() ?? 0,
         huecoInferior: (j['huecoInferior'] as num?)?.toDouble() ?? 0,
@@ -105,9 +115,15 @@ class Muro {
         sinSuperior: (j['sinSuperior'] as num?)?.toDouble() ?? 0,
         cierre: j['cierre'] ?? 'Estándar',
         acabadoSuperior: j['acabadoSuperior'] == null ? null : Acabado.fromJson(j['acabadoSuperior']),
+        // Proyectos guardados antes de los complementos automáticos no los traen.
+        vistaTecho: j['vistaTecho'] ?? false,
+        ajustesAuto: j['ajustesAuto'] ?? false,
       );
 
   static const double esquina = 36;
+  static const int claveZoclo = 338;
+  static const int claveAjuste = 340;
+  static const int claveVista = 341;
 
   List<Punta> get puntas => [izquierda, derecha];
   int get esquineros => puntas.where((p) => p.tipo == TipoPunta.esquinero).length;
@@ -137,6 +153,7 @@ class Muro {
         tipo: TipoTramo.inferior,
         nombre: '$nombre · inferiores',
         largoPulg: (ni > 0 ? ni : 0) + esquineros * esquina,
+        fondo: fondoInferior,
         tarja: tarja,
         cajoneras: cajoneras,
         esquineros: esquineros,
@@ -154,6 +171,33 @@ class Muro {
         cierre: cierre,
         acabado: acabadoSuperior?.copia(),
       ));
+    }
+    // Complementos que el Excel casi siempre lleva.
+    final contraPared = puntas.where((p) => p.tipo == TipoPunta.nada || p.tipo == TipoPunta.hueco).length;
+    if (ajustesAuto && contraPared > 0) {
+      if (inferiores && ni > 0) {
+        out.add(Tramo(tipo: TipoTramo.complemento, nombre: '$nombre · ajustes abajo', clave: claveAjuste, cant: contraPared.toDouble(), largoPulg: 3, alto: 30.5));
+      }
+      if (superiores && ns > 0) {
+        out.add(Tramo(
+            tipo: TipoTramo.complemento,
+            nombre: '$nombre · ajustes arriba',
+            clave: claveAjuste,
+            cant: contraPared.toDouble(),
+            largoPulg: 3,
+            alto: altoSuperior,
+            acabado: acabadoSuperior?.copia()));
+      }
+    }
+    if (vistaTecho && superiores && ns > 0) {
+      out.add(Tramo(
+          tipo: TipoTramo.complemento,
+          nombre: '$nombre · vista al techo',
+          clave: claveVista,
+          cant: (ns / 96).ceilToDouble(),
+          largoPulg: 96,
+          alto: 4,
+          acabado: acabadoSuperior?.copia()));
     }
     for (final (i, p) in puntas.indexed) {
       if (p.tipo == TipoPunta.torre && p.clave > 0) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
+import '../motor/especial.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
 import 'formato.dart';
@@ -32,7 +33,7 @@ class _TramoEditor extends StatefulWidget {
 class _TramoEditorState extends State<_TramoEditor> {
   late Tramo t;
   late Despiece desp;
-  late final TextEditingController _nombre, _pies, _pulg, _ancho, _alto, _cant, _esp;
+  late final TextEditingController _nombre, _pies, _pulg, _ancho, _alto, _cant, _esp, _fondo;
 
   @override
   void initState() {
@@ -47,6 +48,8 @@ class _TramoEditorState extends State<_TramoEditor> {
     _alto = TextEditingController(text: numero(t.alto));
     _cant = TextEditingController(text: numero(t.cant));
     _esp = TextEditingController(text: numero(t.espesorMensula));
+    _fondo = TextEditingController(text: numero(t.fondo));
+    if (t.tipo == TipoTramo.complemento && t.clave == 0) t.clave = 340;
     if ((t.tipo == TipoTramo.torre && t.clave == 0) && desp.torres.isNotEmpty) t.clave = desp.torres.first.clave;
     if (t.tipo == TipoTramo.pieza && t.clave == 0) t.clave = desp.piezas.first.clave;
     if (t.tipo == TipoTramo.panel && t.clave == 0) {
@@ -54,9 +57,15 @@ class _TramoEditorState extends State<_TramoEditor> {
       t.clave = pa.isNotEmpty ? pa.first.clave : desp.paneles.first.clave;
     }
     if (t.tipo == TipoTramo.superior) {
-      final altos = desp.altosSuperiores(t.fondo);
+      final altos = _altos(t.fondo);
       if (!altos.contains(t.alto)) t.alto = altos.contains(30) ? 30 : altos.first;
     }
+  }
+
+  /// Altos de superiores del catálogo; con un fondo fuera de catálogo se usan los de 12″.
+  List<double> _altos(double fondo) {
+    final a = desp.altosSuperiores(fondo);
+    return a.isNotEmpty ? a : desp.altosSuperiores(12);
   }
 
   double _n(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
@@ -93,14 +102,15 @@ class _TramoEditorState extends State<_TramoEditor> {
         const SizedBox(height: 12),
       ],
       if (t.tipo == TipoTramo.inferior)
-        desplegable<double>('Fondo', t.fondo, {24: '24" (estándar)', 18: '18"', 12: '12"'}, (v) => setState(() => t.fondo = v)),
+        desplegable<double>('Fondo', t.fondo, {24: '24" (estándar)', 23: '23"', 20: '20"', 18: '18"', 15: '15"', 12: '12"'},
+            (v) => setState(() => t.fondo = v)),
       if (t.tipo == TipoTramo.superior) ...[
         Row(children: [
           Expanded(
-            child: desplegable<double>('Fondo', t.fondo, {12: '12"', 24: '24"'}, (v) {
+            child: desplegable<double>('Fondo', t.fondo, {12: '12" (estándar)', 15: '15"', 24: '24"'}, (v) {
               setState(() {
                 t.fondo = v;
-                final altos = desp.altosSuperiores(v);
+                final altos = _altos(v);
                 if (!altos.contains(t.alto)) t.alto = altos.first;
               });
             }),
@@ -108,7 +118,7 @@ class _TramoEditorState extends State<_TramoEditor> {
           const SizedBox(width: 10),
           Expanded(
             child: desplegable<double>('Alto del casco', t.alto,
-                {for (final a in desp.altosSuperiores(t.fondo)) a: '${numero(a)}"'}, (v) => setState(() => t.alto = v)),
+                {for (final a in _altos(t.fondo)) a: '${numero(a)}"'}, (v) => setState(() => t.alto = v)),
           ),
         ]),
       ],
@@ -143,6 +153,48 @@ class _TramoEditorState extends State<_TramoEditor> {
         const SizedBox(height: 12),
         _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant))),
       ],
+      if (t.tipo == TipoTramo.especial) ...[
+        desplegable<String>('Tipo de gabinete', t.tipoGab, tiposEspecial, (v) => setState(() => t.tipoGab = v)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _numField(_ancho, 'Ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+          const SizedBox(width: 10),
+          Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
+          const SizedBox(width: 10),
+          Expanded(child: _numField(_fondo, 'Fondo (pulg)', () => setState(() => t.fondo = _n(_fondo)))),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _contador('Puertas', t.puertas, (v) => setState(() => t.puertas = v))),
+          const SizedBox(width: 10),
+          Expanded(child: _contador('Cajones', t.cajoneras, (v) => setState(() => t.cajoneras = v))),
+          const SizedBox(width: 10),
+          Expanded(child: _contador('Entrepaños', t.entrepanos, (v) => setState(() => t.entrepanos = v))),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Sin puertas ni cajones = nicho abierto. Se calcula con las fórmulas de "Gab. Esp." del Excel.',
+              style: Theme.of(context).textTheme.bodySmall),
+        ),
+        const SizedBox(height: 12),
+        _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant))),
+      ],
+      if (t.tipo == TipoTramo.complemento) ...[
+        desplegable<int>('Tipo', t.clave, const {338: 'Zoclo de aluminio', 340: 'Ajuste', 341: 'Vista'}, (v) => setState(() => t.clave = v)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: _numField(_ancho, 'Largo o ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+          const SizedBox(width: 10),
+          Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
+          const SizedBox(width: 10),
+          Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('Los muros ya agregan ajustes y vistas solos. Aquí van los que falten (refri, barra, nichos).',
+              style: Theme.of(context).textTheme.bodySmall),
+        ),
+      ],
       if (t.tipo == TipoTramo.panel) ...[
         desplegable<int>('Tipo', t.clave, {for (final p in desp.paneles) p.clave: '${p.codigo} · ${p.descripcion}'},
             (v) => setState(() => t.clave = v)),
@@ -159,7 +211,7 @@ class _TramoEditorState extends State<_TramoEditor> {
           _numField(_esp, 'Espesor de ménsula (pulg)', () => setState(() => t.espesorMensula = _n(_esp))),
         ],
       ],
-      if (t.tipo != TipoTramo.panel) ...[
+      if (t.tipo != TipoTramo.panel && t.tipo != TipoTramo.complemento) ...[
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
@@ -169,7 +221,7 @@ class _TramoEditorState extends State<_TramoEditor> {
           const SizedBox(width: 10),
           Expanded(
             child: desplegable<String>('Puertas / frentes', t.frente,
-                {'Estándar': 'Estándar', 'Sobrada': 'Sobrada', 'Ninguna': 'Sin frentes'}, (v) => setState(() => t.frente = v)),
+                {'Estándar': 'Estándar', 'Sobrada': 'Sobrada', 'Ninguna': 'Abierta (sin puertas)'}, (v) => setState(() => t.frente = v)),
           ),
         ]),
         SwitchListTile(
@@ -189,9 +241,11 @@ class _TramoEditorState extends State<_TramoEditor> {
       const Divider(height: 28),
       Text('Se cotiza como:', style: Theme.of(context).textTheme.titleSmall),
       const SizedBox(height: 4),
-      if (previa.gabinetes.isEmpty && previa.paneles.isEmpty) const Text('Captura las medidas para ver los módulos.'),
+      if (previa.gabinetes.isEmpty && previa.paneles.isEmpty && previa.complementos.isEmpty) const Text('Captura las medidas para ver los módulos.'),
       for (final g in previa.gabinetes)
-        Text('• ${numero(g.cant)} × ${m.porClave[g.clave]?.codigo} — ${m.porClave[g.clave]?.descripcion}'),
+        Text('• ${numero(g.cant)} × ${(g.pieza ?? m.porClave[g.clave])?.codigo} — ${(g.pieza ?? m.porClave[g.clave])?.descripcion}'),
+      for (final c in previa.complementos)
+        Text('• ${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion} ${numero(c.ancho)}" × ${numero(c.alto)}"'),
       for (final p in previa.paneles)
         Text('• ${numero(p.cant)} × ${m.porClave[p.clave]?.codigo} ${numero(p.ancho)}" × ${numero(p.alto)}"'),
       for (final n in previa.notas) Text(n, style: const TextStyle(color: Colors.orange)),

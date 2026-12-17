@@ -12,7 +12,7 @@ void main() {
   final m = Modelo.fromJson(jsonDecode(File('assets/modelo.json').readAsStringSync()));
   final torre = m.catalogo.firstWhere((p) => p.codigo == 'PA3690').clave;
 
-  Muro muroA() => Muro(
+  Muro muroA() => Muro(vistaTecho: false, ajustesAuto: false, 
         nombre: 'Muro A',
         largo: 144,
         izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
@@ -20,7 +20,7 @@ void main() {
         tarja: 36,
         altoSuperior: 36,
       );
-  Muro muroB() => Muro(
+  Muro muroB() => Muro(vistaTecho: false, ajustesAuto: false, 
         nombre: 'Muro B',
         largo: 120,
         derecha: Punta(tipo: TipoPunta.esquinero),
@@ -65,10 +65,20 @@ void main() {
     final a = Cotizacion.calcular(m, porMuros);
     final b = Cotizacion.calcular(m, porTramos);
     expect(a.costo, closeTo(b.costo, 0.001));
-    expect(a.costo, closeTo(50167.63, 0.01));
+    // Gabinetería + zoclo de aluminio + repisa. La cubierta ya no entra al costo:
+    // va a precio de lista (22.875 ftl × \$600).
+    expect(a.costo, closeTo(38185.86, 0.01));
+    expect(a.precioCubierta, closeTo(22.875 * 600, 0.001));
     expect(a.piesLineales, 22);
     final copia = Proyecto.fromJson(jsonDecode(jsonEncode(porMuros.toJson())));
     expect(Cotizacion.calcular(m, copia).costo, closeTo(a.costo, 0.001));
+  });
+
+  test('Complementos automáticos del muro: ajustes y vista al techo', () {
+    final x = Muro(nombre: 'Tarja', largo: 96, derecha: Punta(tipo: TipoPunta.esquinero), tarja: 36, altoSuperior: 27);
+    final comp = x.tramos(m).where((t) => t.tipo == TipoTramo.complemento).toList();
+    // Una punta contra pared: un ajuste abajo y uno arriba; 60″ de superiores = 1 vista de 96″.
+    expect(comp.map((t) => '${t.clave}:${t.cant}').toList(), ['340:1.0', '340:1.0', '341:1.0']);
   });
 
   test('Aviso si las puntas miden más que el muro', () {

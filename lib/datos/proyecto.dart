@@ -28,6 +28,9 @@ class Proyecto {
   String sistemaBisagras;
   bool incluirInstalacion;
   double? horasDiseno;
+
+  /// Zoclo de aluminio del Excel (tramos de 96″) bajo inferiores e islas.
+  bool zocloAuto;
   List<Muro> muros;
   List<Tramo> tramos;
   List<AccesorioElegido> accesorios;
@@ -53,6 +56,7 @@ class Proyecto {
     this.sistemaBisagras = 'Estándar',
     this.incluirInstalacion = true,
     this.horasDiseno,
+    this.zocloAuto = true,
     List<Muro>? muros,
     List<Tramo>? tramos,
     List<AccesorioElegido>? accesorios,
@@ -80,6 +84,8 @@ class Proyecto {
       ciudad: m.ciudades.first.nombre,
       unidad: m.unidades.length > 2 ? m.unidades[2].nombre : m.unidades.first.nombre,
       tasaIva: m.ivaDefault,
+      // Precio de lista del Excel 6.68: costo × 2.05.
+      cadena: CadenaComercial(contribucion: 1.05),
     );
   }
 
@@ -96,6 +102,7 @@ class Proyecto {
         'sistemaBisagras': sistemaBisagras,
         'incluirInstalacion': incluirInstalacion,
         'horasDiseno': horasDiseno,
+        'zocloAuto': zocloAuto,
         'muros': muros.map((x) => x.toJson()).toList(),
         'tramos': tramos.map((t) => t.toJson()).toList(),
         'accesorios': accesorios.map((a) => a.toJson()).toList(),
@@ -125,6 +132,8 @@ class Proyecto {
       sistemaBisagras: j['sistemaBisagras'] ?? 'Estándar',
       incluirInstalacion: j['incluirInstalacion'] ?? true,
       horasDiseno: (j['horasDiseno'] as num?)?.toDouble(),
+      // Antes el zoclo se cobraba como extra: si ya traía uno, no se duplica.
+      zocloAuto: j['zocloAuto'] ?? ((j['extras']?['zoclo'] ?? 'ninguno') == 'ninguno'),
       muros: ((j['muros'] ?? []) as List).map((e) => Muro.fromJson(e)).toList(),
       tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
       accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
@@ -180,9 +189,16 @@ class Cotizacion {
   factory Cotizacion.calcular(Modelo m, Proyecto p) {
     final d = Despiece(m).desglosar(p.tramosEfectivos(m), p.acabado);
     final acc = p.accesorios.fold(0.0, (a, x) => a + x.precio * x.cant);
+    final complementos = [...d.complementos];
+    final pulgInf = p.piesInferiores(m) * 12;
+    if (p.zocloAuto && pulgInf > 0) {
+      complementos.add(LineaComplemento(
+          clave: Muro.claveZoclo, cant: (pulgInf / 96).ceilToDouble(), ancho: 96, alto: 4, acabado: p.acabado, origen: 'Zoclo de aluminio'));
+    }
     final r = Motor(m).calcular(
       gabinetes: d.gabinetes,
       paneles: d.paneles,
+      complementos: complementos,
       accesoriosVenta: acc,
       ajustes: Ajustes(
         ciudad: p.ciudad,
@@ -197,7 +213,7 @@ class Cotizacion {
     final ex = MotorExtras(m).calcular(p.extras, p.cubierta,
         piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32);
 
-    final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty;
+    final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty || complementos.isNotEmpty;
     final conceptos = <Concepto>[];
     double aplicar(String clave, double auto) => p.ajustesManuales[clave] ?? auto;
 
@@ -219,7 +235,7 @@ class Cotizacion {
       conceptos.add(Concepto(x.clave, x.concepto, 'Extras', x.importe, aplicar(x.clave, x.importe), x.formula));
     }
     for (final x in ex.cubierta) {
-      if (p.cubierta.modo == 'proveedorVenta' && x.clave == 'cubiertaProveedor') continue;
+      if (x.lista) continue; // precio de lista: va directo, sin margen
       conceptos.add(Concepto(x.clave, x.concepto, 'Cubierta', x.importe, aplicar(x.clave, x.importe), x.formula));
     }
     final costo = conceptos.fold(0.0, (a, c) => a + c.aplicado);
@@ -232,17 +248,28 @@ class Cotizacion {
       Precio(
         costo: costo,
         cadena: p.cadena,
-        ventaDirecta: ex.ventaDirectaCubierta,
+        ventaDirecta: ex.ventaDirectaCubierta + ex.ventaExtrasLista,
         descuento: p.descuento,
         tasaIva: p.tasaIva,
         pagos: m.pagos,
       ),
       p.piesLineales(m),
-      [for (final x in p.muros) ...x.avisos(m)],
+      [
+        for (final x in p.muros) ...x.avisos(m),
+        if (pulgInf > 0 && !p.zocloAuto && p.extras.zoclo == 'ninguno') 'No hay zoclo: activa el zoclo de aluminio en Extras.',
+        if (p.muros.any((x) => x.puntas.any((pt) => pt.tipo == TipoPunta.hueco)) && d.paneles.isEmpty)
+          'Hay un hueco (refri) sin costados: agrega los paneles.',
+      ],
     );
   }
 
   bool get vacia => conceptos.isEmpty && precio.ventaDirecta == 0;
+
+  // Las tres cotizaciones que se entregan: muebles, cubierta y extras.
+  /// Muebles: gabinetería, accesorios y extras de carpintería (costo × margen).
+  double get precioMuebles => precio.precioCarpinteria;
+  double get precioCubierta => extras.ventaDirectaCubierta;
+  double get precioExtrasLista => extras.ventaExtrasLista;
   double get costo => precio.costo;
   double? get costoPorPie => piesLineales > 0 ? costo / piesLineales : null;
 }
@@ -296,5 +323,7 @@ void aplicarPaquete(Modelo m, Proyecto p, Paquete k) {
   if (p.cubierta.tramos.isEmpty && pi > 0) {
     p.cubierta.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
   }
-  p.extras.zoclo = k.zoclo;
+  // El zoclo ahora es el de aluminio del Excel, dentro de la gabinetería.
+  p.extras.zoclo = 'ninguno';
+  p.zocloAuto = true;
 }

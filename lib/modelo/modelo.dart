@@ -84,6 +84,7 @@ class TipoPrecio {
 class Pieza {
   final Map<String, dynamic> _j;
   Pieza(this._j);
+  Map<String, dynamic> toJson() => Map<String, dynamic>.from(_j);
   int get clave => (_j['clave'] as num).toInt();
   String get codigo => _j['codigo'] as String;
   String get descripcion => _j['descripcion'] as String;

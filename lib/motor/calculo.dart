@@ -40,6 +40,9 @@ class Acabado {
       );
 }
 
+String etiquetaAcabado(Acabado a) =>
+    [a.color.replaceAll(' de 3/4"', ''), a.linea, if (a.jaladera != 'Ninguna') 'jaladera ${a.jaladera}' else 'push / sin jaladera'].join(' · ');
+
 /// Un renglón de gabinete como en la hoja COT.
 class LineaGabinete {
   final int clave;
@@ -50,8 +53,13 @@ class LineaGabinete {
   final bool aventos;
   final Acabado acabado;
   final String origen;
+
+  /// Pieza calculada (especial con medidas libres o variante del catálogo).
+  /// Si es null se usa la pieza del catálogo con [clave].
+  final Pieza? pieza;
   LineaGabinete({
     required this.clave,
+    this.pieza,
     this.cant = 1,
     this.cierre = 'Estándar',
     this.interiorColor = false,
@@ -77,6 +85,24 @@ class LineaPanel {
     required this.ancho,
     required this.alto,
     this.espesorMensula = 0,
+    required this.acabado,
+    this.origen = '',
+  });
+}
+
+/// Zoclo, ajuste o vista (bloque COMPLEM. de COT).
+class LineaComplemento {
+  final int clave; // 338 zoclo aluminio, 340 ajuste, 341 vista
+  final double cant;
+  final double ancho; // pulgadas
+  final double alto; // pulgadas
+  final Acabado acabado;
+  final String origen;
+  LineaComplemento({
+    required this.clave,
+    this.cant = 1,
+    required this.ancho,
+    required this.alto,
     required this.acabado,
     this.origen = '',
   });
@@ -111,6 +137,9 @@ class CostoPartida {
   final String origen;
   final double cant;
   double estructura = 0, frentes = 0, insumos = 0, herrajes = 0, consumibles = 0, merma = 0, horas = 0;
+
+  /// Línea de acabado (color · jaladera), como las líneas de la hoja COT.
+  String acabado = '';
   CostoPartida(this.codigo, this.descripcion, this.origen, this.cant);
   double get materiales => estructura + frentes + insumos + herrajes + consumibles + merma;
 }
@@ -154,6 +183,7 @@ class Motor {
   ResultadoCalculo calcular({
     required List<LineaGabinete> gabinetes,
     List<LineaPanel> paneles = const [],
+    List<LineaComplemento> complementos = const [],
     double accesoriosVenta = 0,
     required Ajustes ajustes,
   }) {
@@ -163,7 +193,7 @@ class Motor {
     final mermaF = _op('merma');
 
     for (final it in gabinetes) {
-      final g = m.porClave[it.clave];
+      final g = it.pieza ?? m.porClave[it.clave];
       if (g == null) {
         avisos.add('Clave ${it.clave} no existe en el catálogo.');
         continue;
@@ -180,7 +210,7 @@ class Motor {
       final frente = it.frente;
       final sistema = ajustes.sistemaBisagras;
 
-      final p = CostoPartida(g.codigo, g.descripcion, it.origen, q);
+      final p = CostoPartida(g.codigo, g.descripcion, it.origen, q)..acabado = etiquetaAcabado(ln);
       // C: estructura
       if (!it.interiorColor) {
         p.estructura = (roundUp(g.n('hBlanca58'), 2) * m.ref('blanca58') +
@@ -227,7 +257,11 @@ class Motor {
       final jt = ln.jaladera;
       final pref = g.codigo.length >= 2 ? g.codigo.substring(0, 2) : g.codigo;
       double w = 0, x = 0, y = 0;
-      if (frente != 'Sobrada' && frente != 'Si') {
+      final esEspecial = g.n('especial') == 1;
+      if (esEspecial) {
+        // GAB. ESP.: el Excel no cobra jaladera; cobra los push capturados.
+        y = g.n('push') * q;
+      } else if (frente != 'Sobrada' && frente != 'Si') {
         if (jt == 'HandyHome' || jt == 'IGRA') {
           w = br / 2 + bp / 2 + bq / 2 + bs + ((pref == 'ES' || pref == 'CE') ? 1 : t) + u;
         }
@@ -263,7 +297,8 @@ class Motor {
       }
       p.consumibles = gc * q;
       p.merma = (p.estructura + p.frentes + p.insumos + p.consumibles) * mermaF;
-      p.horas = g.n('horas') * (jt == 'Integrada' ? _op('factorJaladeraIntegrada') : 1) * q;
+      final fh = g.n('factorHoras') == 0 ? 1.0 : g.n('factorHoras');
+      p.horas = g.n('horas') * fh * (jt == 'Integrada' ? _op('factorJaladeraIntegrada') : 1) * q;
       partidas.add(p);
     }
 
@@ -278,7 +313,7 @@ class Motor {
       final cft = (colorP?.pie2 ?? 0) == 0 ? 1.0 : colorP!.pie2;
       final chapP = m.precio(m.chapacintas[ln.color]);
       final b = it.ancho, h = it.alto, gp = it.espesorMensula;
-      final p = CostoPartida(g.codigo, g.descripcion, it.origen, q);
+      final p = CostoPartida(g.codigo, g.descripcion, it.origen, q)..acabado = etiquetaAcabado(ln);
       p.estructura = (roundUp(g.n('hBlanca58'), 4) * m.ref('blanca58') +
               roundUp(g.n('hBlanca12'), 4) * m.ref('blanca12') +
               roundUp(g.n('hMdf14'), 4) * m.ref('mdf14') +
@@ -296,6 +331,34 @@ class Motor {
       p.consumibles = (peg?.max ?? 0) * refPeg * q + (0.3 * q / (m.item('thinner')?.cant ?? 1)) * m.ref('thinner');
       p.merma = (p.estructura + p.frentes + p.insumos + p.consumibles) * mermaF;
       p.horas = (g.codigo == 'ME' ? 2.5 : 0.5) * q;
+      partidas.add(p);
+    }
+
+    for (final it in complementos) {
+      final g = m.porClave[it.clave];
+      if (g == null || it.cant <= 0) continue;
+      final q = it.cant;
+      final ln = it.acabado;
+      final linea = m.linea(ln.linea);
+      final colorP = linea == null ? null : m.precios['${linea.tipoPrecio} ${ln.color}'];
+      final b = it.ancho, h = it.alto;
+      final p = CostoPartida(g.codigo, '${g.descripcion} ${_n(b)}″ × ${_n(h)}″', it.origen, q)..acabado = etiquetaAcabado(ln);
+      if (g.codigo == 'ZN') {
+        // Zoclo de aluminio: triplay + formaica aluminio + pegamento en spray.
+        final tri = m.item('triplay');
+        final alu = m.item('formaicaAluminio');
+        p.estructura = roundUp(b * h / 144, 4) * m.ref('triplay') / (tri?.pie2 == 0 ? 32 : tri!.pie2) * q;
+        p.insumos = (b * h / 144) * m.ref('formaicaAluminio') / (alu?.pie2 == 0 ? 32 : alu!.pie2) * q;
+        p.consumibles = 0.03 * b * q * m.ref('spray') / (m.item('spray')?.cant ?? 1);
+      } else {
+        // Ajuste o vista: panel del color + cubrecanto del color + thinner.
+        final cft = (colorP?.pie2 ?? 0) == 0 ? 1.0 : colorP!.pie2;
+        p.frentes = (b * h / 144) * ((colorP?.min ?? 0) / cft) * q;
+        p.insumos = ((b * 2 + h * 2) / 12) * m.precio(m.chapacintas[ln.color]) * q;
+        p.consumibles = (0.3 * q / (m.item('thinner')?.cant ?? 1)) * m.ref('thinner');
+      }
+      p.merma = (p.estructura + p.frentes + p.insumos + p.consumibles) * mermaF;
+      p.horas = g.n('horas') * q;
       partidas.add(p);
     }
 
@@ -395,5 +458,7 @@ class Precio {
     return out;
   }
 }
+
+String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
 double _r2(double v) => (v * 100).roundToDouble() / 100;

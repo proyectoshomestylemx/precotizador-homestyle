@@ -37,7 +37,8 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
     return switch (t.tipo) {
       TipoTramo.inferior || TipoTramo.isla || TipoTramo.superior => '$n: ${piesPulgadas(t.largoPulg)}',
       TipoTramo.torre || TipoTramo.pieza => '$n: ${numero(t.cant)} × ${m.porClave[t.clave]?.descripcion ?? ''}',
-      TipoTramo.panel => '$n: ${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}"',
+      TipoTramo.panel || TipoTramo.complemento => '$n: ${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}"',
+      TipoTramo.especial => '$n: ${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}" × ${numero(t.fondo)}"',
     };
   }
 

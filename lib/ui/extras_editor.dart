@@ -91,6 +91,10 @@ class ExtrasEditor extends StatelessWidget {
     final backs = {'ninguno': 'Sin backsplash', for (final x in modelo.extraLista('backsplash')) x['id'] as String: x['nombre'] as String};
     final zoclos = {for (final x in modelo.extraLista('zoclo')) x['id'] as String: x['nombre'] as String};
     if (zoclos.isEmpty) zoclos['ninguno'] = 'Sin zoclo';
+    final listaIds = {
+      for (final x in modelo.extraLista('lista')) x['id'] as String: '${x['nombre']} (\$${_f((x['precio'] as num).toDouble())}/${x['unidad']})',
+      'otro': 'Otro',
+    };
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Cubierta', style: tt.titleSmall),
@@ -123,14 +127,19 @@ class ExtrasEditor extends StatelessWidget {
             onPressed: () => onCambio(() => c.tramos.add(TramoCubierta(nombre: 'Tramo ${c.tramos.length + 1}'))),
           ),
         ),
-        Text('Medidas en pulgadas. Fondo normal 25.5". Nariz = largo del canto visto. En isla captura su fondo real.', style: tt.bodySmall),
+        Text(
+            _modoCub(c.tipo) == 'listaFtl'
+                ? 'Se cobra por pie lineal de frente a precio de lista (solo cuenta el largo). La barra va en su propio tramo.'
+                : 'Medidas en pulgadas. Fondo normal 25.5". Nariz = largo del canto visto. En isla captura su fondo real.',
+            style: tt.bodySmall),
+        if (_notaCub(c.tipo) != null) Text(_notaCub(c.tipo)!, style: tt.bodySmall?.copyWith(color: Colors.orange.shade800)),
         const SizedBox(height: 8),
       ],
       if (c.tipo != 'ninguna')
         Plegable(
           titulo: 'Más opciones de cubierta',
           resumen: [
-            c.modo == 'automatico' ? 'Automático por medidas' : 'Cotización de proveedor',
+            c.modo == 'automatico' ? 'Precio de lista por medidas' : 'Cotización de proveedor',
             if (c.manoObra > 0) 'mano de obra',
             if (c.otros > 0) 'otros cargos',
             'tipo de cambio \$${_f(c.tipoCambio ?? modelo.extra('tipoCambio', 18))}',
@@ -138,7 +147,7 @@ class ExtrasEditor extends StatelessWidget {
           abierto: c.modo != 'automatico',
           hijos: [
             desplegable<String>('Cómo se calcula', c.modo, const {
-              'automatico': 'Automático por medidas',
+              'automatico': 'Precio de lista por medidas',
               'proveedorCosto': 'Cotización de proveedor (costo)',
               'proveedorVenta': 'Cotización de proveedor (precio final)',
             }, (v) => onCambio(() => c.modo = v)),
@@ -158,17 +167,67 @@ class ExtrasEditor extends StatelessWidget {
           ],
         ),
       const Divider(height: 24),
-      Text('Complementos', style: tt.titleSmall),
+      Text('Extras a precio de lista', style: tt.titleSmall),
+      Text('Van directo a la cotización de extras, sin margen, como en las cotizaciones reales.', style: tt.bodySmall),
       const SizedBox(height: 8),
-      filaCampos([
-        desplegable<String>('Backsplash', backs.containsKey(e.backsplash) ? e.backsplash : 'ninguno', backs, (v) => onCambio(() => e.backsplash = v)),
-        if (e.backsplash != 'ninguno') CampoNum('Área backsplash', e.backsplashPie2, (v) => onCambio(() => e.backsplashPie2 = v), sufijo: 'ft²'),
-      ]),
-      filaCampos([
-        desplegable<String>('Zoclo', zoclos.containsKey(e.zoclo) ? e.zoclo : zoclos.keys.first, zoclos, (v) => onCambio(() => e.zoclo = v)),
-        CampoNum('Lambrín', e.lambrinPie2, (v) => onCambio(() => e.lambrinPie2 = v), sufijo: 'ft²'),
-        CampoNum('Iluminación LED', e.iluminacionM, (v) => onCambio(() => e.iluminacionM = v), sufijo: 'm'),
-      ]),
+      for (var i = 0; i < e.lista.length; i++)
+        Row(children: [
+          Expanded(
+            child: filaCampos([
+              desplegable<String>('Extra', listaIds.containsKey(e.lista[i].id) ? e.lista[i].id : 'otro', listaIds,
+                  (v) => onCambio(() => e.lista[i]
+                    ..id = v
+                    ..precio = null)),
+              if (e.lista[i].id == 'otro')
+                TextFormField(
+                  key: ValueKey('ln$i'),
+                  initialValue: e.lista[i].nombre,
+                  decoration: const InputDecoration(labelText: 'Concepto', isDense: true),
+                  onChanged: (v) => onCambio(() => e.lista[i].nombre = v),
+                ),
+              CampoNum('Cant.', e.lista[i].cant, (v) => onCambio(() => e.lista[i].cant = v),
+                  sufijo: _unidad(e.lista[i].id), key: ValueKey('lc$i')),
+              CampoNum('Precio', e.lista[i].precio ?? _precioLista(e.lista[i].id), (v) => onCambio(() => e.lista[i].precio = v),
+                  prefijo: '\$ ', key: ValueKey('lp$i${e.lista[i].id}')),
+            ]),
+          ),
+          IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => e.lista.removeAt(i))),
+        ]),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Agregar extra (PVC, acero, lambrín, iluminación...)'),
+          onPressed: () => onCambio(() => e.lista.add(ExtraLista(id: listaIds.keys.first))),
+        ),
+      ),
+      const Divider(height: 24),
+      Text('Carpintería extra (costo × margen)', style: tt.titleSmall),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Zoclo de aluminio del Excel bajo inferiores e islas'),
+        subtitle: const Text('Tramos de 96″ dentro de la gabinetería'),
+        value: proyecto.zocloAuto,
+        onChanged: (v) => onCambio(() => proyecto.zocloAuto = v),
+      ),
+      CampoNum('Barrotes 2×4×10 (solo si el proyecto los necesita)', e.barrotes, (v) => onCambio(() => e.barrotes = v), sufijo: 'pz'),
+      const SizedBox(height: 10),
+      Plegable(
+        titulo: 'Extras con el método anterior (por costo)',
+        resumen: 'Backsplash por ft², lambrín por ft², LED por metro y zoclo extra',
+        abierto: e.backsplash != 'ninguno' || e.lambrinPie2 > 0 || e.iluminacionM > 0 || e.zoclo != 'ninguno',
+        hijos: [
+          filaCampos([
+            desplegable<String>('Backsplash', backs.containsKey(e.backsplash) ? e.backsplash : 'ninguno', backs, (v) => onCambio(() => e.backsplash = v)),
+            if (e.backsplash != 'ninguno') CampoNum('Área backsplash', e.backsplashPie2, (v) => onCambio(() => e.backsplashPie2 = v), sufijo: 'ft²'),
+          ]),
+          filaCampos([
+            desplegable<String>('Zoclo extra', zoclos.containsKey(e.zoclo) ? e.zoclo : zoclos.keys.first, zoclos, (v) => onCambio(() => e.zoclo = v)),
+            CampoNum('Lambrín', e.lambrinPie2, (v) => onCambio(() => e.lambrinPie2 = v), sufijo: 'ft²'),
+            CampoNum('Iluminación LED', e.iluminacionM, (v) => onCambio(() => e.iluminacionM = v), sufijo: 'm'),
+          ]),
+        ],
+      ),
       for (var i = 0; i < e.complementos.length; i++)
         Row(children: [
           Expanded(
@@ -192,6 +251,20 @@ class ExtrasEditor extends StatelessWidget {
       ),
     ]);
   }
+}
+
+extension on ExtrasEditor {
+  Map<String, dynamic>? _spec(String lista, String id) {
+    for (final x in modelo.extraLista(lista)) {
+      if (x['id'] == id) return x;
+    }
+    return null;
+  }
+
+  String? _modoCub(String id) => _spec('cubiertas', id)?['modo'] as String?;
+  String? _notaCub(String id) => _spec('cubiertas', id)?['provisional'] == true ? _spec('cubiertas', id)!['nota'] as String? : null;
+  double _precioLista(String id) => ((_spec('lista', id)?['precio'] ?? 0) as num).toDouble();
+  String? _unidad(String id) => _spec('lista', id)?['unidad'] as String?;
 }
 
 String _f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);

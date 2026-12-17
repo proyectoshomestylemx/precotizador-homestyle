@@ -35,8 +35,16 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final base = Tramo(
       tipo: tipo,
       nombre: '${tipo.titulo} $n',
-      largoPulg: tipo == TipoTramo.panel ? 24 : 0,
-      alto: tipo == TipoTramo.panel ? 30.5 : 30,
+      largoPulg: switch (tipo) {
+        TipoTramo.panel => 24,
+        TipoTramo.especial => 30,
+        TipoTramo.complemento => 3,
+        _ => 0,
+      },
+      alto: switch (tipo) {
+        TipoTramo.panel || TipoTramo.especial || TipoTramo.complemento => 30.5,
+        _ => 30,
+      },
       fondo: tipo == TipoTramo.superior ? 12 : 24,
     );
     final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
@@ -335,7 +343,13 @@ class _ProyectoPageState extends State<ProyectoPage> {
         detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.codigo ?? '?'}';
       case TipoTramo.panel:
         detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.codigo ?? '?'} ${numero(t.largoPulg)}" × ${numero(t.alto)}"';
+      case TipoTramo.especial:
+        detalle = '${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}" × ${numero(t.fondo)}" · '
+            '${t.puertas} puerta(s)${t.cajoneras > 0 ? ' · ${t.cajoneras} cajón(es)' : ''} · ${t.entrepanos} entrepaño(s)';
+      case TipoTramo.complemento:
+        detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.descripcion ?? '?'} ${numero(t.largoPulg)}" × ${numero(t.alto)}"';
     }
+    if ((t.tipo == TipoTramo.torre || t.tipo == TipoTramo.pieza) && t.frente == 'Ninguna') detalle += ' · abierta';
     if (t.acabado != null) detalle += ' · ${t.acabado!.color}';
     return Card(
       key: ValueKey('tramo$i${t.nombre}'),
@@ -369,6 +383,8 @@ class _ProyectoPageState extends State<ProyectoPage> {
         TipoTramo.torre => Icons.door_sliding_outlined,
         TipoTramo.panel => Icons.crop_portrait,
         TipoTramo.pieza => Icons.widgets_outlined,
+        TipoTramo.especial => Icons.architecture_outlined,
+        TipoTramo.complemento => Icons.straighten_outlined,
       };
 
   Widget _seccion(String titulo, List<Widget> hijos) => Card(

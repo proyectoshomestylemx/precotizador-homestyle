@@ -8,8 +8,9 @@ import 'dart:math' as math;
 
 import '../modelo/modelo.dart';
 import 'calculo.dart';
+import 'especial.dart';
 
-enum TipoTramo { inferior, superior, isla, torre, panel, pieza }
+enum TipoTramo { inferior, superior, isla, torre, panel, pieza, especial, complemento }
 
 extension TipoTramoTexto on TipoTramo {
   String get titulo => switch (this) {
@@ -19,6 +20,8 @@ extension TipoTramoTexto on TipoTramo {
         TipoTramo.torre => 'Torre / alacena',
         TipoTramo.panel => 'Panel, costado o ménsula',
         TipoTramo.pieza => 'Pieza del catálogo',
+        TipoTramo.especial => 'Pieza especial (medidas libres)',
+        TipoTramo.complemento => 'Zoclo, ajuste o vista',
       };
 }
 
@@ -40,6 +43,10 @@ class Tramo {
   String frente;
   bool interiorColor;
   Acabado? acabado; // null = usa el acabado del proyecto
+  // Pieza especial: tipo de gabinete (B, W, T, BP), puertas y entrepaños.
+  String tipoGab;
+  int puertas;
+  int entrepanos;
 
   Tramo({
     required this.tipo,
@@ -59,6 +66,9 @@ class Tramo {
     this.frente = 'Estándar',
     this.interiorColor = false,
     this.acabado,
+    this.tipoGab = 'B',
+    this.puertas = 2,
+    this.entrepanos = 1,
   });
 
   double get largoPies => largoPulg / 12;
@@ -81,6 +91,9 @@ class Tramo {
         'frente': frente,
         'interiorColor': interiorColor,
         'acabado': acabado?.toJson(),
+        'tipoGab': tipoGab,
+        'puertas': puertas,
+        'entrepanos': entrepanos,
       };
 
   factory Tramo.fromJson(Map<String, dynamic> j) => Tramo(
@@ -101,12 +114,16 @@ class Tramo {
         frente: j['frente'] ?? 'Estándar',
         interiorColor: j['interiorColor'] ?? false,
         acabado: j['acabado'] == null ? null : Acabado.fromJson(j['acabado']),
+        tipoGab: j['tipoGab'] ?? 'B',
+        puertas: (j['puertas'] as num?)?.toInt() ?? 2,
+        entrepanos: (j['entrepanos'] as num?)?.toInt() ?? 1,
       );
 }
 
 class Desglose {
   final List<LineaGabinete> gabinetes = [];
   final List<LineaPanel> paneles = [];
+  final List<LineaComplemento> complementos = [];
   final List<String> notas = [];
 }
 
@@ -214,11 +231,19 @@ class Despiece {
     for (final t in tramos) {
       final ac = t.acabado ?? acabadoProyecto;
       final origen = t.nombre.isEmpty ? t.tipo.titulo : t.nombre;
-      void gab(Pieza p, double cant) => d.gabinetes.add(LineaGabinete(
+      // Si el fondo no existe en el catálogo, la pieza se recalcula con las
+      // fórmulas del Excel (misma pieza, otro fondo).
+      Pieza ajustar(Pieza p, double fondo) {
+        if ((p.fondo - fondo).abs() < 0.01) return p;
+        return variante(p, fondo: fondo) ?? p;
+      }
+
+      void gab(Pieza p, double cant, {Pieza? calc, String? frente}) => d.gabinetes.add(LineaGabinete(
             clave: p.clave,
+            pieza: calc ?? (identical(p, m.porClave[p.clave]) ? null : p),
             cant: cant,
             cierre: t.cierre,
-            frente: t.frente,
+            frente: frente ?? t.frente,
             interiorColor: t.interiorColor,
             acabado: ac,
             origen: origen,
@@ -227,18 +252,19 @@ class Despiece {
         case TipoTramo.inferior:
         case TipoTramo.isla:
           final fondo = t.tipo == TipoTramo.isla ? 24.0 : t.fondo;
+          final catalogoTieneFondo = basesPorAncho(fondo).isNotEmpty;
           var resto = t.largoPulg;
           if (t.tipo == TipoTramo.inferior && t.esquineros > 0) {
             // Esquinero de 36" × 36" (Easy Reach): ocupa 36" de este muro y 36" del otro.
             final esq = _porCodigo('ER36') ?? _porCodigo('BC45') ?? esquineros.first;
             final nominal = double.tryParse(RegExp(r'\d+').firstMatch(esq.codigo)?.group(0) ?? '') ?? esq.ancho;
-            gab(esq, t.esquineros.toDouble());
+            gab(ajustar(esq, catalogoTieneFondo ? esq.fondo : fondo), t.esquineros.toDouble());
             resto -= nominal * t.esquineros;
           }
           if (t.tarja > 0) {
             final sb = _porCodigo('SB${t.tarja}');
             if (sb != null) {
-              gab(sb, 1);
+              gab(ajustar(sb, catalogoTieneFondo ? sb.fondo : fondo), 1);
               resto -= sb.ancho;
             } else {
               d.notas.add('$origen: no hay tarja de ${t.tarja}" en el catálogo.');
@@ -247,18 +273,19 @@ class Despiece {
           if (t.cajoneras > 0) {
             final dr = _porCodigo('DR18C3');
             if (dr != null) {
-              gab(dr, t.cajoneras.toDouble());
+              gab(ajustar(dr, catalogoTieneFondo ? dr.fondo : fondo), t.cajoneras.toDouble());
               resto -= dr.ancho * t.cajoneras;
             }
           }
-          final bases = basesPorAncho(fondo);
+          final bases = catalogoTieneFondo ? basesPorAncho(fondo) : basesPorAncho(24);
+          if (!catalogoTieneFondo) d.notas.add('$origen: fondo de ${_f(fondo)}" fuera de catálogo, calculado con las fórmulas del Excel.');
           if (resto > 0) {
             final (anchos, sobra) = repartir(resto, bases.keys.toList());
             final cuenta = <double, int>{};
             for (final a in anchos) {
               cuenta[a] = (cuenta[a] ?? 0) + 1;
             }
-            cuenta.forEach((a, n) => gab(bases[a]!, n.toDouble()));
+            cuenta.forEach((a, n) => gab(ajustar(bases[a]!, fondo), n.toDouble()));
             if (sobra > 0.01) d.notas.add('$origen: quedan ${_f(sobra)}" de relleno sin costo.');
           } else if (resto < -0.01) {
             d.notas.add('$origen: tarja, cajoneras y esquineros miden más que el tramo.');
@@ -276,7 +303,11 @@ class Despiece {
             }
           }
         case TipoTramo.superior:
-          final mods = superioresPorAncho(t.alto, t.fondo);
+          var mods = superioresPorAncho(t.alto, t.fondo);
+          if (mods.isEmpty && superioresPorAncho(t.alto, 12).isNotEmpty) {
+            mods = {for (final e in superioresPorAncho(t.alto, 12).entries) e.key: ajustar(e.value, t.fondo)};
+            d.notas.add('$origen: fondo de ${_f(t.fondo)}" fuera de catálogo, calculado con las fórmulas del Excel.');
+          }
           if (mods.isEmpty) {
             d.notas.add('$origen: no hay superiores de ${_f(t.alto)}" de alto y ${_f(t.fondo)}" de fondo.');
             break;
@@ -291,7 +322,20 @@ class Despiece {
         case TipoTramo.torre:
         case TipoTramo.pieza:
           final p = m.porClave[t.clave];
-          if (p != null) gab(p, t.cant);
+          if (p == null) break;
+          if (t.frente == 'Ninguna') {
+            // Abierta: sin puertas ni bisagras, y con las horas de una pieza abierta.
+            gab(p, t.cant, calc: variante(p, sinPuertas: true));
+          } else {
+            gab(p, t.cant);
+          }
+        case TipoTramo.especial:
+          final esp = especialDe(t, ac);
+          gab(esp, t.cant, calc: esp, frente: (t.puertas == 0 && t.cajoneras == 0) ? 'Ninguna' : t.frente);
+        case TipoTramo.complemento:
+          if (t.clave > 0 && t.largoPulg > 0 && t.alto > 0) {
+            d.complementos.add(LineaComplemento(clave: t.clave, cant: t.cant, ancho: t.largoPulg, alto: t.alto, acabado: ac, origen: origen));
+          }
         case TipoTramo.panel:
           final p = m.porClave[t.clave];
           if (p != null) {
@@ -308,6 +352,25 @@ class Despiece {
     }
     return d;
   }
+}
+
+/// Pieza especial a partir de lo que se captura: puertas, cajones y entrepaños.
+Pieza especialDe(Tramo t, Acabado ac) {
+  final bis = t.puertas * bisagrasPorPuerta(t.alto).toDouble();
+  final lento = t.cierre == 'Lento';
+  final push = ac.jaladera == 'Ninguna' ? (t.puertas + t.cajoneras).toDouble() : 0.0;
+  return piezaParametrica(
+    tipo: t.tipoGab,
+    ancho: t.largoPulg,
+    alto: t.alto,
+    fondo: t.fondo,
+    entrepanos: t.entrepanos.toDouble(),
+    bisagras: bis,
+    rieles: lento ? t.cajoneras.toDouble() : 0,
+    rielesSimples: lento ? 0 : t.cajoneras.toDouble(),
+    push: push,
+    descripcion: t.nombre.isEmpty ? '' : t.nombre,
+  );
 }
 
 String _f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);

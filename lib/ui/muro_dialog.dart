@@ -103,6 +103,12 @@ class _MuroEditor extends StatefulWidget {
 class _MuroEditorState extends State<_MuroEditor> {
   late Muro x = Muro.fromJson(widget.original.toJson());
   late final Despiece desp = Despiece(widget.m);
+
+  /// Altos de superiores del catálogo; con un fondo fuera de catálogo se usan los de 12″.
+  List<double> _altos(double fondo) {
+    final a = desp.altosSuperiores(fondo);
+    return a.isNotEmpty ? a : desp.altosSuperiores(12);
+  }
   late final TextEditingController _nombre = TextEditingController(text: x.nombre);
 
   void _c(VoidCallback f) => setState(f);
@@ -110,7 +116,7 @@ class _MuroEditorState extends State<_MuroEditor> {
   @override
   void initState() {
     super.initState();
-    final altos = desp.altosSuperiores(x.fondoSuperior);
+    final altos = _altos(x.fondoSuperior);
     if (!altos.contains(x.altoSuperior) && altos.isNotEmpty) x.altoSuperior = altos.contains(30) ? 30 : altos.first;
   }
 
@@ -177,6 +183,9 @@ class _MuroEditorState extends State<_MuroEditor> {
           desplegable<int>('Tarja', x.tarja, tarjas, (v) => _c(() => x.tarja = v)),
           desplegable<int>('Cajoneras 18″', x.cajoneras, {for (var i = 0; i <= 4; i++) i: '$i'}, (v) => _c(() => x.cajoneras = v)),
         ]),
+        desplegable<double>('Fondo de inferiores', x.fondoInferior,
+            {24: '24″ (estándar)', 23: '23″', 20: '20″', 18: '18″', 15: '15″', 12: '12″'}, (v) => _c(() => x.fondoInferior = v)),
+        const SizedBox(height: 10),
         CampoNum('Hueco en medio (estufa libre, lavavajillas)', x.huecoInferior, (v) => _c(() => x.huecoInferior = v), sufijo: 'in'),
         const SizedBox(height: 8),
       ],
@@ -188,12 +197,12 @@ class _MuroEditorState extends State<_MuroEditor> {
       ),
       if (x.superiores) ...[
         filaCampos([
-          desplegable<double>('Fondo', x.fondoSuperior, {12: '12″', 24: '24″'}, (v) => _c(() {
+          desplegable<double>('Fondo', x.fondoSuperior, {12: '12″ (estándar)', 15: '15″', 24: '24″'}, (v) => _c(() {
                 x.fondoSuperior = v;
-                final altos = desp.altosSuperiores(v);
+                final altos = _altos(v);
                 if (!altos.contains(x.altoSuperior)) x.altoSuperior = altos.first;
               })),
-          desplegable<double>('Alto', x.altoSuperior, {for (final a in desp.altosSuperiores(x.fondoSuperior)) a: '${numero(a)}″'},
+          desplegable<double>('Alto', x.altoSuperior, {for (final a in _altos(x.fondoSuperior)) a: '${numero(a)}″'},
               (v) => _c(() => x.altoSuperior = v)),
         ]),
         CampoNum('Espacio sin superiores (campana, ventana, repisa)', x.sinSuperior, (v) => _c(() => x.sinSuperior = v), sufijo: 'in'),
@@ -201,12 +210,30 @@ class _MuroEditorState extends State<_MuroEditor> {
       ],
       desplegable<String>('Cierre', x.cierre, {'Estándar': 'Sencillo (estándar)', 'Lento': 'Lento', 'Ninguno': 'Ninguno'},
           (v) => _c(() => x.cierre = v)),
+      const SizedBox(height: 8),
+      Text('Complementos que se agregan solos', style: tt.titleSmall),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Ajustes de 3″ en las puntas contra pared o hueco'),
+        value: x.ajustesAuto,
+        onChanged: (v) => _c(() => x.ajustesAuto = v),
+      ),
+      if (x.superiores)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Vista al techo arriba de los superiores'),
+          value: x.vistaTecho,
+          onChanged: (v) => _c(() => x.vistaTecho = v),
+        ),
       const SizedBox(height: 14),
       Text('Módulos que salen', style: tt.titleSmall),
       const SizedBox(height: 4),
       Text(previa.gabinetes.isEmpty
           ? 'Ninguno todavía.'
-          : previa.gabinetes.map((g) => '${numero(g.cant)} × ${m.porClave[g.clave]?.codigo ?? '?'}').join(' · ')),
+          : [
+              ...previa.gabinetes.map((g) => '${numero(g.cant)} × ${(g.pieza ?? m.porClave[g.clave])?.codigo ?? '?'}'),
+              ...previa.complementos.map((c) => '${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion ?? '?'}'),
+            ].join(' · ')),
       for (final n in previa.notas) Text('• $n', style: tt.bodySmall),
     ];
     return Scaffold(

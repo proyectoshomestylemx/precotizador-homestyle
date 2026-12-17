@@ -80,7 +80,28 @@ class Complemento {
       );
 }
 
+/// Extra cobrado a precio de lista (PVC, acero, lambrín, iluminación...).
+class ExtraLista {
+  String id; // id en extras.lista, o 'otro'
+  String nombre; // solo para 'otro'
+  double cant;
+  double? precio; // null = precio de lista del modelo
+  ExtraLista({required this.id, this.nombre = '', this.cant = 1, this.precio});
+  Map<String, dynamic> toJson() => {'id': id, 'nombre': nombre, 'cant': cant, 'precio': precio};
+  factory ExtraLista.fromJson(Map<String, dynamic> j) => ExtraLista(
+        id: j['id'] ?? 'otro',
+        nombre: j['nombre'] ?? '',
+        cant: (j['cant'] as num?)?.toDouble() ?? 1,
+        precio: (j['precio'] as num?)?.toDouble(),
+      );
+}
+
 class Extras {
+  /// Extras a precio de lista: no pasan por el margen.
+  List<ExtraLista> lista;
+
+  /// Barrotes de 2×4×10 (solo en proyectos que los necesitan). Costo × margen.
+  double barrotes;
   String backsplash; // id o 'ninguno'
   double backsplashPie2;
   double lambrinPie2;
@@ -94,7 +115,10 @@ class Extras {
     this.iluminacionM = 0,
     this.zoclo = 'ninguno',
     List<Complemento>? complementos,
-  }) : complementos = complementos ?? [];
+    List<ExtraLista>? lista,
+    this.barrotes = 0,
+  })  : complementos = complementos ?? [],
+        lista = lista ?? [];
   Map<String, dynamic> toJson() => {
         'backsplash': backsplash,
         'backsplashPie2': backsplashPie2,
@@ -102,6 +126,8 @@ class Extras {
         'iluminacionM': iluminacionM,
         'zoclo': zoclo,
         'complementos': complementos.map((c) => c.toJson()).toList(),
+        'lista': lista.map((x) => x.toJson()).toList(),
+        'barrotes': barrotes,
       };
   factory Extras.fromJson(Map<String, dynamic>? j) => j == null
       ? Extras()
@@ -112,6 +138,8 @@ class Extras {
           iluminacionM: (j['iluminacionM'] as num?)?.toDouble() ?? 0,
           zoclo: j['zoclo'] ?? 'ninguno',
           complementos: ((j['complementos'] ?? []) as List).map((e) => Complemento.fromJson(e)).toList(),
+          lista: ((j['lista'] ?? []) as List).map((e) => ExtraLista.fromJson(e)).toList(),
+          barrotes: (j['barrotes'] as num?)?.toDouble() ?? 0,
         );
 }
 
@@ -123,18 +151,26 @@ class PartidaExtra {
   final double tarifa;
   final double importe;
   final String formula;
-  PartidaExtra(this.clave, this.concepto, this.cantidad, this.unidad, this.tarifa, this.importe, this.formula);
+
+  /// true = precio de lista (precio final, no pasa por el margen).
+  final bool lista;
+  final bool provisional;
+  PartidaExtra(this.clave, this.concepto, this.cantidad, this.unidad, this.tarifa, this.importe, this.formula,
+      {this.lista = false, this.provisional = false});
 }
 
 class ResultadoExtras {
   final List<PartidaExtra> partidas; // costo, entran a la cadena comercial
   final List<PartidaExtra> cubierta; // desglose de cubierta
   final double costoCubierta; // costo de cubierta sujeto a cadena comercial
-  final double ventaDirectaCubierta; // precio final de proveedor (sin cadena)
+  final double ventaDirectaCubierta; // precio final de la cubierta (lista o proveedor)
+  final List<PartidaExtra> lista; // extras a precio de lista
   final List<String> notas;
-  ResultadoExtras(this.partidas, this.cubierta, this.costoCubierta, this.ventaDirectaCubierta, this.notas);
+  ResultadoExtras(this.partidas, this.cubierta, this.costoCubierta, this.ventaDirectaCubierta, this.notas, [this.lista = const []]);
   double get costoExtras => partidas.fold(0.0, (a, p) => a + p.importe);
   double get costoTotal => costoExtras + costoCubierta;
+  double get ventaExtrasLista => lista.fold(0.0, (a, p) => a + p.importe);
+  bool get cubiertaEsLista => cubierta.any((x) => x.lista);
 }
 
 class MotorExtras {
@@ -199,10 +235,27 @@ class MotorExtras {
       partidas.add(PartidaExtra('complemento$i', '${esMensula ? 'Ménsula' : 'Repisa'} ${_f(x.ancho)}″ × ${_f(x.fondo)}″',
           x.cant, 'pz', 0, material + herraje, '${_f(area)} ft² ÷ ${_f(hojaFt)} × \$${_f(precioHoja)} × ${_f(m.extra('$cfg.factorMaterial', 1))} + $hTxt'));
     }
+    if (e.barrotes > 0) {
+      final t = m.precio('Barrote de 2x4x10');
+      partidas.add(PartidaExtra('barrote', 'Barrote 2×4×10', e.barrotes, 'pz', t, e.barrotes * t, '${_f(e.barrotes)} pz × \$${_f(t)}'));
+    }
     final baseMerma = partidas.fold(0.0, (a, p) => a + p.importe);
     final mermaF = m.extra('mermaExtras', 0.03);
     if (baseMerma > 0 && mermaF > 0) {
       partidas.add(PartidaExtra('mermaExtras', 'Merma de extras', baseMerma, 'MXN', mermaF, baseMerma * mermaF, '${_f(mermaF * 100)} % de extras'));
+    }
+
+    // ---- Extras a precio de lista
+    final lista = <PartidaExtra>[];
+    for (final (i, x) in e.lista.indexed) {
+      if (x.cant <= 0) continue;
+      final spec = _buscar('lista', x.id);
+      final precio = x.precio ?? _n(spec, 'precio');
+      final nombre = spec?['nombre'] as String? ?? (x.nombre.isEmpty ? 'Otro' : x.nombre);
+      final unidad = spec?['unidad'] as String? ?? 'pz';
+      lista.add(PartidaExtra('lista$i', nombre, x.cant, unidad, precio, x.cant * precio, '${_f(x.cant)} $unidad × \$${_f(precio)}',
+          lista: true, provisional: x.precio == null && spec?['provisional'] == true));
+      if (x.precio == null && spec?['provisional'] == true && spec?['nota'] != null) notas.add('$nombre: ${spec!['nota']}');
     }
 
     // ---- Cubierta
@@ -215,7 +268,8 @@ class MotorExtras {
       if (proveedor) {
         final mxn = c.importeProveedor * (c.monedaProveedor == 'USD' ? tc : 1);
         cub.add(PartidaExtra('cubiertaProveedor', '${spec['nombre']} · importe de proveedor', 1, 'servicio', mxn, mxn,
-            c.monedaProveedor == 'USD' ? '${_f(c.importeProveedor)} USD × \$${_f(tc)}' : '\$${_f(c.importeProveedor)} MXN'));
+            c.monedaProveedor == 'USD' ? '${_f(c.importeProveedor)} USD × \$${_f(tc)}' : '\$${_f(c.importeProveedor)} MXN',
+            lista: c.modo == 'proveedorVenta'));
         if (c.modo == 'proveedorVenta') {
           ventaDirecta = mxn;
         } else {
@@ -234,6 +288,38 @@ class MotorExtras {
         }
         final fab = area + cascada;
         final modo = spec['modo'];
+        final prov = spec['provisional'] == true;
+        if (modo == 'listaFtl' || modo == 'listaArea') {
+          // Precio de lista, como la cotización de cubierta: no pasa por el margen.
+          final fx = spec['moneda'] == 'USD' ? tc : 1.0;
+          final usd = spec['moneda'] == 'USD';
+          final t = _n(spec, 'precio') * fx;
+          String cad(double v) => usd ? '${_f(v)} USD × \$${_f(tc)}' : '\$${_f(v)}';
+          if (modo == 'listaFtl') {
+            cub.add(PartidaExtra('cubiertaMaterial', '${spec['nombre']}', largo, 'ftl', t, largo * t, '${_f(largo)} ftl × ${cad(_n(spec, 'precio'))}',
+                lista: true, provisional: prov));
+          } else {
+            cub.add(PartidaExtra('cubiertaMaterial', '${spec['nombre']}', fab, 'ft²', t, fab * t, '${_f(fab)} ft² × ${cad(_n(spec, 'precio'))}',
+                lista: true, provisional: prov));
+            final tcama = _n(spec, 'cama') * fx;
+            if (tcama > 0 && area > 0) {
+              cub.add(PartidaExtra('cubiertaCama', 'Cama de triplay', area, 'ft²', tcama, area * tcama, '${_f(area)} ft² × ${cad(_n(spec, 'cama'))}', lista: true));
+            }
+            final tz = _n(spec, 'zocloHigienico') * fx;
+            if (tz > 0 && largo > 0) {
+              cub.add(PartidaExtra('cubiertaZoclo', 'Zoclo higiénico', largo, 'ft', tz, largo * tz, '${_f(largo)} ft × ${cad(_n(spec, 'zocloHigienico'))}', lista: true));
+            }
+          }
+          for (final (i, fj) in ((spec['fijos'] ?? []) as List).indexed) {
+            final v = ((fj['precio'] as num?)?.toDouble() ?? 0) * fx;
+            cub.add(PartidaExtra('cubiertaFijo$i', '${fj['nombre']}', 1, 'pz', v, v, '\$${_f(v)}', lista: true, provisional: prov));
+          }
+          if (c.manoObra > 0) cub.add(PartidaExtra('cubiertaManoObra', 'Mano de obra de cubierta', 1, 'partida', c.manoObra, c.manoObra, 'capturado', lista: true));
+          if (c.otros > 0) cub.add(PartidaExtra('cubiertaOtros', 'Otros cargos de cubierta', 1, 'partida', c.otros, c.otros, 'capturado', lista: true));
+          ventaDirecta = cub.fold(0.0, (a, p) => a + p.importe);
+          if (spec['nota'] != null && ventaDirecta > 0) notas.add('Cubierta: ${spec['nota']}');
+          return ResultadoExtras(partidas, cub, 0, ventaDirecta, notas, lista);
+        }
         if (modo == 'hoja') {
           final t = _n(spec, 'costoHoja');
           cub.add(PartidaExtra('cubiertaMaterial', '${spec['nombre']} · hojas 4×8', hojas.toDouble(), 'hojas', t, hojas * t, '$hojas hojas × \$${_f(t)}'));
@@ -263,7 +349,7 @@ class MotorExtras {
         if (spec['nota'] != null && costoCub > 0) notas.add('Cubierta: ${spec['nota']}');
       }
     }
-    return ResultadoExtras(partidas, cub, costoCub, ventaDirecta, notas);
+    return ResultadoExtras(partidas, cub, costoCub, ventaDirecta, notas, lista);
   }
 }
 
