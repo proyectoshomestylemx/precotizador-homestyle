@@ -56,6 +56,7 @@ class Muro {
   String cierre;
   Acabado? acabadoSuperior; // null = acabado del proyecto
   bool vistaTecho; // vista de 4″ arriba de los superiores (hasta el plafón)
+  bool esquineroSuperior; // superior de esquina EW24 (ocupa 24″ en cada muro)
   bool ajustesAuto; // un ajuste de 3″ en cada punta contra pared
 
   Muro({
@@ -75,6 +76,7 @@ class Muro {
     this.cierre = 'Estándar',
     this.acabadoSuperior,
     this.vistaTecho = true,
+    this.esquineroSuperior = true,
     this.ajustesAuto = true,
   })  : izquierda = izquierda ?? Punta(),
         derecha = derecha ?? Punta();
@@ -96,6 +98,7 @@ class Muro {
         'cierre': cierre,
         'acabadoSuperior': acabadoSuperior?.toJson(),
         'vistaTecho': vistaTecho,
+        'esquineroSuperior': esquineroSuperior,
         'ajustesAuto': ajustesAuto,
       };
 
@@ -117,10 +120,12 @@ class Muro {
         acabadoSuperior: j['acabadoSuperior'] == null ? null : Acabado.fromJson(j['acabadoSuperior']),
         // Proyectos guardados antes de los complementos automáticos no los traen.
         vistaTecho: j['vistaTecho'] ?? false,
+        esquineroSuperior: j['esquineroSuperior'] ?? false,
         ajustesAuto: j['ajustesAuto'] ?? false,
       );
 
   static const double esquina = 36;
+  static const double esquinaSuperior = 24;
   static const int claveZoclo = 338;
   static const int claveAjuste = 340;
   static const int claveVista = 341;
@@ -128,9 +133,18 @@ class Muro {
   List<Punta> get puntas => [izquierda, derecha];
   int get esquineros => puntas.where((p) => p.tipo == TipoPunta.esquinero).length;
 
+  /// Superior de esquina del catálogo (EW24 con el alto de los superiores), si aplica.
+  Pieza? esquineroArriba(Modelo m) {
+    if (!esquineroSuperior || !superiores || fondoSuperior != 12) return null;
+    for (final p in m.catalogo) {
+      if (p.codigo.startsWith('EW24') && p.alto == altoSuperior) return p;
+    }
+    return null;
+  }
+
   double anchoPunta(Modelo m, Punta p, {required bool abajo}) => switch (p.tipo) {
         TipoPunta.nada => 0,
-        TipoPunta.esquinero || TipoPunta.esquinaOtroMuro => esquina,
+        TipoPunta.esquinero || TipoPunta.esquinaOtroMuro => (!abajo && esquineroArriba(m) != null) ? esquinaSuperior : esquina,
         TipoPunta.torre => m.porClave[p.clave]?.ancho ?? 36,
         TipoPunta.hueco => abajo ? p.ancho : 0,
       };
@@ -168,6 +182,17 @@ class Muro {
         largoPulg: ns,
         alto: altoSuperior,
         fondo: fondoSuperior,
+        cierre: cierre,
+        acabado: acabadoSuperior?.copia(),
+      ));
+    }
+    final ew = esquineroArriba(m);
+    if (ew != null && puntas.any((p) => p.tipo == TipoPunta.esquinero)) {
+      out.add(Tramo(
+        tipo: TipoTramo.pieza,
+        nombre: '$nombre · esquinero superior',
+        clave: ew.clave,
+        cant: puntas.where((p) => p.tipo == TipoPunta.esquinero).length.toDouble(),
         cierre: cierre,
         acabado: acabadoSuperior?.copia(),
       ));
@@ -211,7 +236,8 @@ class Muro {
     final a = anchoPunta(m, p, abajo: abajo);
     return switch (p.tipo) {
       TipoPunta.nada => const Segmento('', 0, 'libre'),
-      TipoPunta.esquinero => Segmento(abajo ? 'Esquinero' : 'Sin superior', a, abajo ? 'esquinero' : 'libre'),
+      TipoPunta.esquinero => Segmento(abajo || esquineroArriba(m) != null ? 'Esquinero' : 'Sin superior', a,
+          abajo || esquineroArriba(m) != null ? 'esquinero' : 'libre'),
       TipoPunta.esquinaOtroMuro => Segmento('Esquina ya cobrada', a, 'esquina'),
       TipoPunta.torre => Segmento(m.porClave[p.clave]?.codigo ?? 'Torre', a, 'torre'),
       TipoPunta.hueco => abajo ? Segmento('Hueco', a, 'hueco') : const Segmento('', 0, 'libre'),

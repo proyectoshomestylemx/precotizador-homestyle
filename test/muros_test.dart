@@ -12,7 +12,7 @@ void main() {
   final m = Modelo.fromJson(jsonDecode(File('assets/modelo.json').readAsStringSync()));
   final torre = m.catalogo.firstWhere((p) => p.codigo == 'PA3690').clave;
 
-  Muro muroA() => Muro(vistaTecho: false, ajustesAuto: false, 
+  Muro muroA() => Muro(vistaTecho: false, ajustesAuto: false, esquineroSuperior: false, 
         nombre: 'Muro A',
         largo: 144,
         izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
@@ -20,7 +20,7 @@ void main() {
         tarja: 36,
         altoSuperior: 36,
       );
-  Muro muroB() => Muro(vistaTecho: false, ajustesAuto: false, 
+  Muro muroB() => Muro(vistaTecho: false, ajustesAuto: false, esquineroSuperior: false, 
         nombre: 'Muro B',
         largo: 120,
         derecha: Punta(tipo: TipoPunta.esquinero),
@@ -74,8 +74,16 @@ void main() {
     expect(Cotizacion.calcular(m, copia).costo, closeTo(a.costo, 0.001));
   });
 
+  test('Superior de esquina EW24: ocupa 24″ en los dos muros', () {
+    final a = Muro(nombre: 'Tarja', largo: 96, derecha: Punta(tipo: TipoPunta.esquinero), altoSuperior: 27);
+    final b = Muro(nombre: 'Parrilla', largo: 99, izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro), altoSuperior: 27);
+    expect(a.netoSuperior(m), 72);
+    expect(b.netoSuperior(m), 75);
+    expect(a.tramos(m).where((t) => t.clave == m.catalogo.firstWhere((p) => p.codigo == 'EW24x27').clave).length, 1);
+  });
+
   test('Complementos automáticos del muro: ajustes y vista al techo', () {
-    final x = Muro(nombre: 'Tarja', largo: 96, derecha: Punta(tipo: TipoPunta.esquinero), tarja: 36, altoSuperior: 27);
+    final x = Muro(nombre: 'Tarja', largo: 96, derecha: Punta(tipo: TipoPunta.esquinero), tarja: 36, altoSuperior: 27, esquineroSuperior: false);
     final comp = x.tramos(m).where((t) => t.tipo == TipoTramo.complemento).toList();
     // Una punta contra pared: un ajuste abajo y uno arriba; 60″ de superiores = 1 vista de 96″.
     expect(comp.map((t) => '${t.clave}:${t.cant}').toList(), ['340:1.0', '340:1.0', '341:1.0']);

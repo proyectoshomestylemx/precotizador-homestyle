@@ -218,6 +218,13 @@ class _MuroEditorState extends State<_MuroEditor> {
         value: x.ajustesAuto,
         onChanged: (v) => _c(() => x.ajustesAuto = v),
       ),
+      if (x.superiores && x.puntas.any((pt) => pt.tipo == TipoPunta.esquinero || pt.tipo == TipoPunta.esquinaOtroMuro))
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Superior de esquina (EW24, ocupa 24″ en cada muro)'),
+          value: x.esquineroSuperior,
+          onChanged: (v) => _c(() => x.esquineroSuperior = v),
+        ),
       if (x.superiores)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
