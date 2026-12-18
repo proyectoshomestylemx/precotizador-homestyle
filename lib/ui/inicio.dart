@@ -18,7 +18,11 @@ class _InicioPageState extends State<InicioPage> {
   Repositorio get repo => widget.repo;
 
   Future<void> _abrir(Proyecto p) async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProyectoPage(repo: repo, proyecto: p)));
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProyectoPage(repo: repo, proyecto: p),
+      ),
+    );
     setState(() {});
   }
 
@@ -55,8 +59,14 @@ class _InicioPageState extends State<InicioPage> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: [
               const SizedBox(height: 12),
-              const Text('PRECOTIZADOR', style: TextStyle(color: cVerde, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2)),
-              const Text('Cotizaciones', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: cCarbon)),
+              const Text(
+                'PRECOTIZADOR',
+                style: TextStyle(color: cVerde, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
+              ),
+              const Text(
+                'Cotizaciones',
+                style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: cCarbon),
+              ),
               Text(
                 'Modelo ${m.version}${repo.modeloImportado ? ' (importado)' : ''} · ${m.fuente['versionExcel'] ?? ''} · '
                 'precios al ${m.fuente['preciosActualizados'] ?? '-'}',
@@ -83,12 +93,21 @@ class _InicioPageState extends State<InicioPage> {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
         title: Text(p.nombre.isEmpty ? 'Sin nombre' : p.nombre, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text('${p.cliente.isEmpty ? '' : '${p.cliente} · '}${p.producto} · ${fecha(p.fecha)} · '
-            '${numero(c.piesLineales)} ft'),
-        trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(dinero(c.precio.subtotal), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: cCarbon)),
-          const Text('antes de IVA', style: TextStyle(fontSize: 11, color: cTextoSuave)),
-        ]),
+        subtitle: Text(
+          '${p.cliente.isEmpty ? '' : '${p.cliente} · '}${p.producto} · ${fecha(p.fecha)} · '
+          '${numero(c.piesLineales)} ft',
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              dinero(c.precio.subtotal),
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: cCarbon),
+            ),
+            const Text('antes de IVA', style: TextStyle(fontSize: 11, color: cTextoSuave)),
+          ],
+        ),
         onTap: () => _abrir(p),
         onLongPress: () async {
           final ok = await showDialog<bool>(

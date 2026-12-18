@@ -50,8 +50,99 @@ class _ProyectoPageState extends State<ProyectoPage> {
       },
       fondo: tipo == TipoTramo.superior ? 12 : 24,
     );
+    if (tipo == TipoTramo.inferior || tipo == TipoTramo.isla) base.estandar();
     final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
     if (t != null) _cambio(() => p.tramos.add(t));
+  }
+
+  /// Cajas a medida para clósets, alacenas y muebles (piezas especiales con medidas típicas).
+  static final _cajas = <(String, IconData, Tramo Function())>[
+    (
+      'Torre de alacena',
+      Icons.door_sliding_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'T', largoPulg: 24, alto: 84, fondo: 24, puertas: 2, entrepanos: 5),
+    ),
+    (
+      'Torre de clóset',
+      Icons.checkroom_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'T', largoPulg: 36, alto: 84, fondo: 21, puertas: 2, entrepanos: 4),
+    ),
+    (
+      'Cajonera',
+      Icons.inventory_2_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'B', largoPulg: 24, alto: 30.5, fondo: 21, puertas: 0, cajoneras: 3, entrepanos: 0),
+    ),
+    (
+      'Mueble bajo (TV, buró)',
+      Icons.tv_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'B', largoPulg: 72, alto: 20, fondo: 18, puertas: 4, entrepanos: 1),
+    ),
+    (
+      'Superior a medida',
+      Icons.view_agenda_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'W', largoPulg: 36, alto: 30, fondo: 12, puertas: 2, entrepanos: 2),
+    ),
+    ('Maletero', Icons.luggage_outlined, () => Tramo(tipo: TipoTramo.especial, tipoGab: 'W', largoPulg: 36, alto: 18, fondo: 21, puertas: 2, entrepanos: 0)),
+  ];
+
+  Future<void> _agregarCaja((String, IconData, Tramo Function()) c) async {
+    final n = p.tramos.where((t) => t.nombre.startsWith(c.$1)).length + 1;
+    final base = c.$3()..nombre = n == 1 ? c.$1 : '${c.$1} $n';
+    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos) t.cierre];
+    if (cierres.isNotEmpty) base.cierre = cierres.first;
+    final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
+    if (t != null) _cambio(() => p.tramos.add(t));
+  }
+
+  /// Muros iniciales según la forma de la cocina.
+  Future<void> _forma(String f) async {
+    final m = widget.repo.modelo;
+    final muros = switch (f) {
+      'L' => [
+        Muro(
+          nombre: 'Muro A',
+          derecha: Punta(tipo: TipoPunta.esquinero),
+          tarja: 36,
+          cajoneras: 1,
+          altoSuperior: 36,
+        ),
+        Muro(
+          nombre: 'Muro B',
+          izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
+          estufa: 'piso',
+          altoSuperior: 36,
+        ),
+      ],
+      'U' => [
+        Muro(
+          nombre: 'Muro A',
+          derecha: Punta(tipo: TipoPunta.esquinero),
+          altoSuperior: 36,
+        ),
+        Muro(
+          nombre: 'Muro B',
+          izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
+          derecha: Punta(tipo: TipoPunta.esquinero),
+          tarja: 36,
+          cajoneras: 1,
+          altoSuperior: 36,
+        ),
+        Muro(
+          nombre: 'Muro C',
+          izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
+          estufa: 'piso',
+          altoSuperior: 36,
+        ),
+      ],
+      _ => [Muro(nombre: 'Muro A', tarja: 36, cajoneras: 1, estufa: 'piso', altoSuperior: 36)],
+    };
+    _cambio(() => p.muros.addAll(muros));
+    // Pide la medida de cada muro de inmediato.
+    for (var i = p.muros.length - muros.length; i < p.muros.length; i++) {
+      if (!mounted) return;
+      final r = await editarMuro(context, m, p.muros[i], p.acabado, rapido: p.rapido);
+      if (r != null) _cambio(() => p.muros[i] = r);
+    }
   }
 
   final _scroll = ScrollController();
@@ -102,11 +193,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(28, 24, 20, 48),
-                    child: captura,
-                  ),
+                  child: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.fromLTRB(28, 24, 20, 48), child: captura),
                 ),
                 SizedBox(
                   width: ancho >= 1300 ? 440 : 400,
@@ -135,8 +222,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                 initialChildSize: 0.9,
                 maxChildSize: 0.95,
                 builder: (_, sc) => StatefulBuilder(
-                  builder: (_, set) =>
-                      SingleChildScrollView(controller: sc, padding: const EdgeInsets.all(8), child: panel(() => set(() {}))),
+                  builder: (_, set) => SingleChildScrollView(controller: sc, padding: const EdgeInsets.all(8), child: panel(() => set(() {}))),
                 ),
               ),
             ),
@@ -178,15 +264,9 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final m = widget.repo.modelo;
     final r = cot.resultado;
     final angosto = ancho < 700;
-    final superiores = [
-      for (final x in p.muros) x.acabadoSuperior,
-      for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) t.acabado,
-    ];
+    final superiores = [for (final x in p.muros) x.acabadoSuperior, for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) t.acabado];
     final acabadoSup = superiores.whereType<Acabado>().firstOrNull;
-    final cierres = [
-      for (final x in p.muros) x.cierre,
-      for (final t in p.tramos.where((t) => t.tipo != TipoTramo.panel)) t.cierre,
-    ];
+    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where((t) => t.tipo != TipoTramo.panel)) t.cierre];
     final cierre = cierres.isEmpty ? 'Estándar' : cierres.first;
     final cierreMixto = cierres.toSet().length > 1;
     final modulos = r.partidas.fold(0.0, (a, x) => a + x.cant);
@@ -214,6 +294,27 @@ class _ProyectoPageState extends State<ProyectoPage> {
         Text(
           p.nombre.isEmpty ? 'Nueva cotización' : p.nombre,
           style: TextStyle(fontSize: angosto ? 28 : 40, fontWeight: FontWeight.w900, color: cCarbon, height: 1.1),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'rapido', label: Text('Rápido'), icon: Icon(Icons.bolt_outlined)),
+                ButtonSegment(value: 'detallado', label: Text('Detallado'), icon: Icon(Icons.tune)),
+              ],
+              selected: {p.modo},
+              style: SegmentedButton.styleFrom(selectedBackgroundColor: cLimaSuave, selectedForegroundColor: cCarbon),
+              onSelectionChanged: (v) => _cambio(() => p.modo = v.first),
+            ),
+            Text(
+              p.rapido ? 'Estándares por zona; solo lo que se contesta en sitio.' : 'Todo a la vista: fondos, módulos, piezas del catálogo y complementos.',
+              style: const TextStyle(color: cTextoSuave, fontSize: 13),
+            ),
+          ],
         ),
         const SizedBox(height: 14),
         SingleChildScrollView(
@@ -277,21 +378,15 @@ class _ProyectoPageState extends State<ProyectoPage> {
               desplegable<String>('Producto', p.producto, {
                 for (final x in ['Cocina', 'Closet', 'C. Entretenimiento', 'Puerta', 'Mueble', 'Otros']) x: x,
               }, (v) => _cambio(() => p.producto = v)),
-              desplegable<String>('Lugar de instalación', p.ciudad, {
-                for (final c in m.ciudades) c.nombre: c.nombre,
-              }, (v) => _cambio(() => p.ciudad = v)),
+              desplegable<String>('Lugar de instalación', p.ciudad, {for (final c in m.ciudades) c.nombre: c.nombre}, (v) => _cambio(() => p.ciudad = v)),
             ),
             const SizedBox(height: 6),
             const Subtitulo('Nivel', ayuda: 'Aplica acabado, cierre, cubierta y zoclo. Después puedes cambiar cualquier cosa.'),
             LayoutBuilder(
               builder: (context, c) {
                 final ks = paquetes(m);
-                Widget tarjeta(Paquete k) => TarjetaOpcion(
-                  titulo: k.nombre,
-                  detalle: k.descripcion,
-                  elegida: p.paquete == k.id,
-                  onTap: () => _cambio(() => aplicarPaquete(m, p, k)),
-                );
+                Widget tarjeta(Paquete k) =>
+                    TarjetaOpcion(titulo: k.nombre, detalle: k.descripcion, elegida: p.paquete == k.id, onTap: () => _cambio(() => aplicarPaquete(m, p, k)));
                 if (c.maxWidth < 560) {
                   return Column(
                     children: [
@@ -307,10 +402,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var i = 0; i < ks.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 10),
-                        Expanded(child: tarjeta(ks[i])),
-                      ],
+                      for (var i = 0; i < ks.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: tarjeta(ks[i]))],
                     ],
                   ),
                 );
@@ -332,15 +424,16 @@ class _ProyectoPageState extends State<ProyectoPage> {
                 onChanged: (v) => _cambio(() => p.incluirInstalacion = v ?? true),
               ),
             ),
-            Plegable(
-              titulo: 'Unidad de traslado',
-              resumen: p.unidad,
-              hijos: [
-                desplegable<String>('Unidad de traslado', p.unidad, {
-                  for (final u in m.unidades) u.nombre: '${u.nombre} (${numero(u.rendimiento)} km/L)',
-                }, (v) => _cambio(() => p.unidad = v)),
-              ],
-            ),
+            if (!p.rapido)
+              Plegable(
+                titulo: 'Unidad de traslado',
+                resumen: p.unidad,
+                hijos: [
+                  desplegable<String>('Unidad de traslado', p.unidad, {
+                    for (final u in m.unidades) u.nombre: '${u.nombre} (${numero(u.rendimiento)} km/L)',
+                  }, (v) => _cambio(() => p.unidad = v)),
+                ],
+              ),
           ],
         ),
 
@@ -349,8 +442,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
           key: _llaves[1],
           numero: '02',
           titulo: 'Espacio y muebles',
-          subtitulo:
-              'Captura cada muro con su medida total y marca qué hay en cada punta. La app resta esquinas, torres y huecos.',
+          subtitulo: 'Captura cada muro con su medida total y marca qué hay en cada punta. La app resta esquinas, torres y huecos.',
           pie: [
             ('Pies lineales', '${numero(cot.piesLineales)} ft'),
             ('Inferiores', '${numero(p.piesInferiores(m))} ft'),
@@ -358,6 +450,24 @@ class _ProyectoPageState extends State<ProyectoPage> {
             ('Módulos', numero(modulos)),
           ],
           hijos: [
+            if (p.muros.isEmpty) ...[
+              const Subtitulo('¿Qué forma tiene?', ayuda: 'Crea los muros con los estándares; luego solo pon las medidas.'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (f, t) in const [('lineal', 'Lineal (1 muro)'), ('L', 'En L (2 muros)'), ('U', 'En U (3 muros)')])
+                    ActionChip(
+                      avatar: const Icon(Icons.straighten, size: 18, color: cVerde),
+                      label: Text(t),
+                      backgroundColor: cLimaSuave,
+                      side: const BorderSide(color: Color(0xFFC9DE8F)),
+                      onPressed: () => _forma(f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
             for (var i = 0; i < p.muros.length; i++) _muroTile(i, cot),
             Align(
               alignment: Alignment.centerLeft,
@@ -366,14 +476,14 @@ class _ProyectoPageState extends State<ProyectoPage> {
                 label: const Text('Agregar muro'),
                 onPressed: () async {
                   final letra = String.fromCharCode(65 + p.muros.length % 26);
-                  final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra'), p.acabado);
+                  final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra', altoSuperior: 36), p.acabado, rapido: p.rapido);
                   if (r != null) _cambio(() => p.muros.add(r));
                 },
               ),
             ),
             const Subtitulo(
-              'Isla, torres y piezas sueltas',
-              ayuda: 'Lo que no va en un muro: isla o barra, torres, paneles, piezas del catálogo o a medida.',
+              'Isla, torres, clósets y muebles sueltos',
+              ayuda: 'Lo que no va en un muro. Las cajas a medida sirven para clósets, alacenas y muebles de TV.',
             ),
             ReorderableListView(
               shrinkWrap: true,
@@ -387,14 +497,30 @@ class _ProyectoPageState extends State<ProyectoPage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final t in TipoTramo.values)
+                ActionChip(
+                  avatar: Icon(_icono(TipoTramo.isla), size: 18, color: cVerde),
+                  label: const Text('Isla o barra'),
+                  backgroundColor: cLimaSuave,
+                  side: const BorderSide(color: Color(0xFFC9DE8F)),
+                  onPressed: () => _agregar(TipoTramo.isla),
+                ),
+                for (final c in _cajas)
                   ActionChip(
-                    avatar: Icon(_icono(t), size: 18, color: cVerde),
-                    label: Text(t.titulo),
-                    backgroundColor: const Color(0xFFFAFAF7),
-                    side: const BorderSide(color: cBorde),
-                    onPressed: () => _agregar(t),
+                    avatar: Icon(c.$2, size: 18, color: cVerde),
+                    label: Text(c.$1),
+                    backgroundColor: cLimaSuave,
+                    side: const BorderSide(color: Color(0xFFC9DE8F)),
+                    onPressed: () => _agregarCaja(c),
                   ),
+                if (!p.rapido)
+                  for (final t in TipoTramo.values.where((t) => t != TipoTramo.isla))
+                    ActionChip(
+                      avatar: Icon(_icono(t), size: 18, color: cVerde),
+                      label: Text(t.titulo),
+                      backgroundColor: const Color(0xFFFAFAF7),
+                      side: const BorderSide(color: cBorde),
+                      onPressed: () => _agregar(t),
+                    ),
               ],
             ),
           ],
@@ -420,8 +546,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
               value: acabadoSup != null,
               onChanged: (v) => _cambio(() => _ponerSuperiores(v ? p.acabado.copia() : null)),
             ),
-            if (acabadoSup != null)
-              AcabadoEditor(modelo: m, acabado: acabadoSup, onChanged: (a) => _cambio(() => _ponerSuperiores(a))),
+            if (acabadoSup != null) AcabadoEditor(modelo: m, acabado: acabadoSup, onChanged: (a) => _cambio(() => _ponerSuperiores(a))),
             const SizedBox(height: 6),
             const Subtitulo('Herrajes'),
             dos(
@@ -438,15 +563,26 @@ class _ProyectoPageState extends State<ProyectoPage> {
                   }
                 }),
               ),
-              desplegable<String>('Bisagras', p.sistemaBisagras, {
-                'Estándar': 'Estándar',
-                'BLUM': 'BLUM',
-                'Ninguna': 'Ninguna',
-              }, (v) => _cambio(() => p.sistemaBisagras = v)),
+              p.rapido
+                  ? const SizedBox.shrink()
+                  : desplegable<String>('Bisagras', p.sistemaBisagras, {
+                      'Estándar': 'Estándar',
+                      'BLUM': 'BLUM',
+                      'Ninguna': 'Ninguna',
+                    }, (v) => _cambio(() => p.sistemaBisagras = v)),
             ),
             const SizedBox(height: 6),
             const Subtitulo('Complementos de gabinetería', ayuda: 'Se cobran como muebles (costo × margen).'),
-            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'carpinteria'}),
+            if (p.rapido)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Zoclo de aluminio bajo inferiores e isla'),
+                subtitle: const Text('Ajustes, vistas y costados se agregan solos en cada muro.'),
+                value: p.zocloAuto,
+                onChanged: (v) => _cambio(() => p.zocloAuto = v),
+              )
+            else
+              ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'carpinteria'}),
           ],
         ),
 
@@ -496,9 +632,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                         for (var i = 0; i < m.accesoriosVenta.length; i++)
                           SimpleDialogOption(
                             onPressed: () => Navigator.pop(context, i),
-                            child: Text(
-                              '${m.accesoriosVenta[i].tipo} ${m.accesoriosVenta[i].modelo} — ${dinero(m.accesoriosVenta[i].precio)}',
-                            ),
+                            child: Text('${m.accesoriosVenta[i].tipo} ${m.accesoriosVenta[i].modelo} — ${dinero(m.accesoriosVenta[i].precio)}'),
                           ),
                       ],
                     ),
@@ -529,13 +663,11 @@ class _ProyectoPageState extends State<ProyectoPage> {
   Widget _muroTile(int i, Cotizacion cot) {
     final x = p.muros[i];
     final m = widget.repo.modelo;
-    final costo = cot.resultado.partidas
-        .where((y) => y.origen.startsWith('${x.nombre} · '))
-        .fold(0.0, (a, y) => a + y.materiales);
+    final costo = cot.resultado.partidas.where((y) => y.origen.startsWith('${x.nombre} · ')).fold(0.0, (a, y) => a + y.materiales);
     return Card(
       child: InkWell(
         onTap: () async {
-          final r = await editarMuro(context, m, x, p.acabado);
+          final r = await editarMuro(context, m, x, p.acabado, rapido: p.rapido);
           if (r != null) _cambio(() => p.muros[i] = r);
         },
         child: Padding(
@@ -552,10 +684,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(x.nombre, style: Theme.of(context).textTheme.titleMedium),
-                        Text(
-                          '${piesPulgadas(x.largo)} · materiales ${dinero(costo)}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+                        Text('${piesPulgadas(x.largo)} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
                       ],
                     ),
                   ),
@@ -627,10 +756,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
             if (v == 'borrar') p.tramos.removeAt(i);
             if (v == 'duplicar') p.tramos.insert(i + 1, Tramo.fromJson(t.toJson())..nombre = '${t.nombre} (copia)');
           }),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
-            PopupMenuItem(value: 'borrar', child: Text('Borrar')),
-          ],
+          itemBuilder: (_) => const [PopupMenuItem(value: 'duplicar', child: Text('Duplicar')), PopupMenuItem(value: 'borrar', child: Text('Borrar'))],
         ),
       ),
     );

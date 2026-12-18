@@ -17,7 +17,9 @@ Future<Tramo?> editarTramo(BuildContext context, Modelo m, Tramo t, Acabado acab
   }
   return showDialog<Tramo>(
     context: context,
-    builder: (_) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 820), child: pagina)),
+    builder: (_) => Dialog(
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640, maxHeight: 820), child: pagina),
+    ),
   );
 }
 
@@ -86,49 +88,66 @@ class _TramoEditorState extends State<_TramoEditor> {
       if (mt != null) tarjas[int.parse(mt.group(1)!)] = 'Tarja ${mt.group(1)}"';
     }
     final campos = <Widget>[
-      TextField(controller: _nombre, decoration: const InputDecoration(labelText: 'Nombre (ej. Muro estufa)'), onChanged: (v) => t.nombre = v),
+      TextField(
+        controller: _nombre,
+        decoration: const InputDecoration(labelText: 'Nombre (ej. Muro estufa)'),
+        onChanged: (v) => t.nombre = v,
+      ),
       const SizedBox(height: 12),
       if (lineal) ...[
-        Row(children: [
-          Expanded(child: _numField(_pies, 'Largo (pies)', _largo)),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_pulg, '+ pulgadas', _largo)),
-        ]),
+        Row(
+          children: [
+            Expanded(child: _numField(_pies, 'Largo (pies)', _largo)),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_pulg, '+ pulgadas', _largo)),
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Longitud neta: ${piesPulgadas(t.largoPulg)} = ${numero(t.largoPulg)}" = ${numero(t.largoPies)} ft',
-              style: const TextStyle(fontSize: 12)),
+          child: Text(
+            'Longitud neta: ${piesPulgadas(t.largoPulg)} = ${numero(t.largoPulg)}" = ${numero(t.largoPies)} ft',
+            style: const TextStyle(fontSize: 12),
+          ),
         ),
         const SizedBox(height: 12),
       ],
       if (t.tipo == TipoTramo.inferior)
-        desplegable<double>('Fondo', t.fondo, {24: '24" (estándar)', 23: '23"', 20: '20"', 18: '18"', 15: '15"', 12: '12"'},
-            (v) => setState(() => t.fondo = v)),
+        desplegable<double>('Fondo', t.fondo, {
+          24: '24" (estándar)',
+          23: '23"',
+          20: '20"',
+          18: '18"',
+          15: '15"',
+          12: '12"',
+        }, (v) => setState(() => t.fondo = v)),
       if (t.tipo == TipoTramo.superior) ...[
-        Row(children: [
-          Expanded(
-            child: desplegable<double>('Fondo', t.fondo, {12: '12" (estándar)', 15: '15"', 24: '24"'}, (v) {
-              setState(() {
-                t.fondo = v;
-                final altos = _altos(v);
-                if (!altos.contains(t.alto)) t.alto = altos.first;
-              });
-            }),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: desplegable<double>('Alto del casco', t.alto,
-                {for (final a in _altos(t.fondo)) a: '${numero(a)}"'}, (v) => setState(() => t.alto = v)),
-          ),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: desplegable<double>('Fondo', t.fondo, {12: '12" (estándar)', 15: '15"', 24: '24"'}, (v) {
+                setState(() {
+                  t.fondo = v;
+                  final altos = _altos(v);
+                  if (!altos.contains(t.alto)) t.alto = altos.first;
+                });
+              }),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: desplegable<double>('Alto del casco', t.alto, {for (final a in _altos(t.fondo)) a: '${numero(a)}"'}, (v) => setState(() => t.alto = v)),
+            ),
+          ],
+        ),
       ],
       if (t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla) ...[
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: desplegable<int>('Tarja', t.tarja, tarjas, (v) => setState(() => t.tarja = v))),
-          const SizedBox(width: 10),
-          Expanded(child: _contador('Cajoneras 18"', t.cajoneras, (v) => setState(() => t.cajoneras = v))),
-        ]),
+        Row(
+          children: [
+            Expanded(child: desplegable<int>('Tarja', t.tarja, tarjas, (v) => setState(() => t.tarja = v))),
+            const SizedBox(width: 10),
+            Expanded(child: _contador('Cajoneras 18"', t.cajoneras, (v) => setState(() => t.cajoneras = v))),
+          ],
+        ),
         if (t.tipo == TipoTramo.inferior) ...[
           const SizedBox(height: 12),
           _contador('Esquineros 36" × 36"', t.esquineros, (v) => setState(() => t.esquineros = v)),
@@ -144,37 +163,40 @@ class _TramoEditorState extends State<_TramoEditor> {
         _contador('Costados de panel', t.costados, (v) => setState(() => t.costados = v)),
       ],
       if (t.tipo == TipoTramo.torre || t.tipo == TipoTramo.pieza) ...[
-        desplegable<int>(
-          t.tipo == TipoTramo.torre ? 'Modelo de torre' : 'Pieza',
-          t.clave,
-          {for (final p in (t.tipo == TipoTramo.torre ? desp.torres : desp.piezas)) p.clave: '${p.codigo} · ${p.descripcion}'},
-          (v) => setState(() => t.clave = v),
-        ),
+        desplegable<int>(t.tipo == TipoTramo.torre ? 'Modelo de torre' : 'Pieza', t.clave, {
+          for (final p in (t.tipo == TipoTramo.torre ? desp.torres : desp.piezas)) p.clave: '${p.codigo} · ${p.descripcion}',
+        }, (v) => setState(() => t.clave = v)),
         const SizedBox(height: 12),
         _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant))),
       ],
       if (t.tipo == TipoTramo.especial) ...[
         desplegable<String>('Tipo de gabinete', t.tipoGab, tiposEspecial, (v) => setState(() => t.tipoGab = v)),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _numField(_ancho, 'Ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_fondo, 'Fondo (pulg)', () => setState(() => t.fondo = _n(_fondo)))),
-        ]),
+        Row(
+          children: [
+            Expanded(child: _numField(_ancho, 'Ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_fondo, 'Fondo (pulg)', () => setState(() => t.fondo = _n(_fondo)))),
+          ],
+        ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _contador('Puertas', t.puertas, (v) => setState(() => t.puertas = v))),
-          const SizedBox(width: 10),
-          Expanded(child: _contador('Cajones', t.cajoneras, (v) => setState(() => t.cajoneras = v))),
-          const SizedBox(width: 10),
-          Expanded(child: _contador('Entrepaños', t.entrepanos, (v) => setState(() => t.entrepanos = v))),
-        ]),
+        Row(
+          children: [
+            Expanded(child: _contador('Puertas', t.puertas, (v) => setState(() => t.puertas = v))),
+            const SizedBox(width: 10),
+            Expanded(child: _contador('Cajones', t.cajoneras, (v) => setState(() => t.cajoneras = v))),
+            const SizedBox(width: 10),
+            Expanded(child: _contador('Entrepaños', t.entrepanos, (v) => setState(() => t.entrepanos = v))),
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Sin puertas ni cajones = nicho abierto. Se calcula con las fórmulas de "Gab. Esp." del Excel.',
-              style: Theme.of(context).textTheme.bodySmall),
+          child: Text(
+            'Sin puertas ni cajones = nicho abierto. Se calcula con las fórmulas de "Gab. Esp." del Excel.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
         const SizedBox(height: 12),
         _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant))),
@@ -182,30 +204,35 @@ class _TramoEditorState extends State<_TramoEditor> {
       if (t.tipo == TipoTramo.complemento) ...[
         desplegable<int>('Tipo', t.clave, const {338: 'Zoclo de aluminio', 340: 'Ajuste', 341: 'Vista'}, (v) => setState(() => t.clave = v)),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _numField(_ancho, 'Largo o ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
-        ]),
+        Row(
+          children: [
+            Expanded(child: _numField(_ancho, 'Largo o ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Los muros ya agregan ajustes y vistas solos. Aquí van los que falten (refri, barra, nichos).',
-              style: Theme.of(context).textTheme.bodySmall),
+          child: Text(
+            'Los muros ya agregan ajustes y vistas solos. Aquí van los que falten (refri, barra, nichos).',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
       ],
       if (t.tipo == TipoTramo.panel) ...[
-        desplegable<int>('Tipo', t.clave, {for (final p in desp.paneles) p.clave: '${p.codigo} · ${p.descripcion}'},
-            (v) => setState(() => t.clave = v)),
+        desplegable<int>('Tipo', t.clave, {for (final p in desp.paneles) p.clave: '${p.codigo} · ${p.descripcion}'}, (v) => setState(() => t.clave = v)),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: _numField(_ancho, 'Ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
-          const SizedBox(width: 10),
-          Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
-        ]),
+        Row(
+          children: [
+            Expanded(child: _numField(_ancho, 'Ancho (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_alto, 'Alto (pulg)', () => setState(() => t.alto = _n(_alto)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
+          ],
+        ),
         if (m.porClave[t.clave]?.codigo == 'ME') ...[
           const SizedBox(height: 12),
           _numField(_esp, 'Espesor de ménsula (pulg)', () => setState(() => t.espesorMensula = _n(_esp))),
@@ -213,17 +240,25 @@ class _TramoEditorState extends State<_TramoEditor> {
       ],
       if (t.tipo != TipoTramo.panel && t.tipo != TipoTramo.complemento) ...[
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: desplegable<String>('Cierre', t.cierre, {'Estándar': 'Sencillo (estándar)', 'Lento': 'Lento', 'Ninguno': 'Ninguno'},
-                (v) => setState(() => t.cierre = v)),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: desplegable<String>('Puertas / frentes', t.frente,
-                {'Estándar': 'Estándar', 'Sobrada': 'Sobrada', 'Ninguna': 'Abierta (sin puertas)'}, (v) => setState(() => t.frente = v)),
-          ),
-        ]),
+        Row(
+          children: [
+            Expanded(
+              child: desplegable<String>('Cierre', t.cierre, {
+                'Estándar': 'Sencillo (estándar)',
+                'Lento': 'Lento',
+                'Ninguno': 'Ninguno',
+              }, (v) => setState(() => t.cierre = v)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: desplegable<String>('Puertas / frentes', t.frente, {
+                'Estándar': 'Estándar',
+                'Sobrada': 'Sobrada',
+                'Ninguna': 'Abierta (sin puertas)',
+              }, (v) => setState(() => t.frente = v)),
+            ),
+          ],
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Interior en color (no blanco)'),
@@ -244,10 +279,8 @@ class _TramoEditorState extends State<_TramoEditor> {
       if (previa.gabinetes.isEmpty && previa.paneles.isEmpty && previa.complementos.isEmpty) const Text('Captura las medidas para ver los módulos.'),
       for (final g in previa.gabinetes)
         Text('• ${numero(g.cant)} × ${(g.pieza ?? m.porClave[g.clave])?.codigo} — ${(g.pieza ?? m.porClave[g.clave])?.descripcion}'),
-      for (final c in previa.complementos)
-        Text('• ${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion} ${numero(c.ancho)}" × ${numero(c.alto)}"'),
-      for (final p in previa.paneles)
-        Text('• ${numero(p.cant)} × ${m.porClave[p.clave]?.codigo} ${numero(p.ancho)}" × ${numero(p.alto)}"'),
+      for (final c in previa.complementos) Text('• ${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion} ${numero(c.ancho)}" × ${numero(c.alto)}"'),
+      for (final p in previa.paneles) Text('• ${numero(p.cant)} × ${m.porClave[p.clave]?.codigo} ${numero(p.ancho)}" × ${numero(p.alto)}"'),
       for (final n in previa.notas) Text(n, style: const TextStyle(color: Colors.orange)),
     ];
 
@@ -255,28 +288,28 @@ class _TramoEditorState extends State<_TramoEditor> {
       appBar: AppBar(
         title: Text(t.tipo.titulo),
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, t), child: const Text('Guardar')),
-        ],
+        actions: [TextButton(onPressed: () => Navigator.pop(context, t), child: const Text('Guardar'))],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: campos),
     );
   }
 
   Widget _numField(TextEditingController c, String label, VoidCallback onChanged) => TextField(
-        controller: c,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-        decoration: InputDecoration(labelText: label),
-        onChanged: (_) => onChanged(),
-      );
+    controller: c,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+    decoration: InputDecoration(labelText: label),
+    onChanged: (_) => onChanged(),
+  );
 
   Widget _contador(String label, int v, ValueChanged<int> onChanged) => InputDecorator(
-        decoration: InputDecoration(labelText: label),
-        child: Row(children: [
-          IconButton(visualDensity: VisualDensity.compact, onPressed: v > 0 ? () => onChanged(v - 1) : null, icon: const Icon(Icons.remove)),
-          Expanded(child: Text('$v', textAlign: TextAlign.center)),
-          IconButton(visualDensity: VisualDensity.compact, onPressed: () => onChanged(v + 1), icon: const Icon(Icons.add)),
-        ]),
-      );
+    decoration: InputDecoration(labelText: label),
+    child: Row(
+      children: [
+        IconButton(visualDensity: VisualDensity.compact, onPressed: v > 0 ? () => onChanged(v - 1) : null, icon: const Icon(Icons.remove)),
+        Expanded(child: Text('$v', textAlign: TextAlign.center)),
+        IconButton(visualDensity: VisualDensity.compact, onPressed: () => onChanged(v + 1), icon: const Icon(Icons.add)),
+      ],
+    ),
+  );
 }

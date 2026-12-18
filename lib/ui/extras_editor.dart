@@ -99,19 +99,12 @@ class ExtrasEditor extends StatelessWidget {
     final c = proyecto.cubierta;
     final e = proyecto.extras;
     final tt = Theme.of(context).textTheme;
-    final cubiertas = {
-      'ninguna': 'Sin cubierta',
-      for (final x in modelo.extraLista('cubiertas')) x['id'] as String: x['nombre'] as String,
-    };
-    final backs = {
-      'ninguno': 'Sin backsplash',
-      for (final x in modelo.extraLista('backsplash')) x['id'] as String: x['nombre'] as String,
-    };
+    final cubiertas = {'ninguna': 'Sin cubierta', for (final x in modelo.extraLista('cubiertas')) x['id'] as String: x['nombre'] as String};
+    final backs = {'ninguno': 'Sin backsplash', for (final x in modelo.extraLista('backsplash')) x['id'] as String: x['nombre'] as String};
     final zoclos = {for (final x in modelo.extraLista('zoclo')) x['id'] as String: x['nombre'] as String};
     if (zoclos.isEmpty) zoclos['ninguno'] = 'Sin zoclo';
     final listaIds = {
-      for (final x in modelo.extraLista('lista'))
-        x['id'] as String: '${x['nombre']} (\$${_f((x['precio'] as num).toDouble())}/${x['unidad']})',
+      for (final x in modelo.extraLista('lista')) x['id'] as String: '${x['nombre']} (\$${_f((x['precio'] as num).toDouble())}/${x['unidad']})',
       'otro': 'Otro',
     };
 
@@ -135,40 +128,37 @@ class ExtrasEditor extends StatelessWidget {
             }),
           ),
           const SizedBox(height: 10),
-          if (c.tipo != 'ninguna' && c.modo == 'automatico') ...[
+          if (c.tipo != 'ninguna' && c.modo == 'automatico')
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Medida automática'),
+              subtitle: Text(
+                c.automatica
+                    ? () {
+                        final ts = proyecto.tramosCubierta(modelo);
+                        final ft = ts.fold(0.0, (a, t) => a + t.largo);
+                        return ts.isEmpty
+                            ? 'Captura los muros o la isla y la cubierta se mide sola.'
+                            : '${ft.toStringAsFixed(1)} ft: ${ts.map((t) => '${t.nombre} ${(t.largo * 12).toStringAsFixed(0)}″').join(' · ')}';
+                      }()
+                    : 'Apagado: captura cada tramo de cubierta a mano.',
+              ),
+              value: c.automatica,
+              onChanged: (v) => onCambio(() {
+                c.automatica = v;
+                if (!v && c.tramos.isEmpty) c.tramos = [for (final t in proyecto.tramosCubierta(modelo)) t];
+              }),
+            ),
+          if (c.tipo != 'ninguna' && c.modo == 'automatico' && !c.automatica) ...[
             for (var i = 0; i < c.tramos.length; i++)
               Row(
                 children: [
                   Expanded(
                     child: filaCampos([
-                      CampoNum(
-                        'Largo',
-                        c.tramos[i].largo * 12,
-                        (v) => onCambio(() => c.tramos[i].largo = v / 12),
-                        sufijo: 'in',
-                        key: ValueKey('cl$i'),
-                      ),
-                      CampoNum(
-                        'Fondo',
-                        c.tramos[i].fondo * 12,
-                        (v) => onCambio(() => c.tramos[i].fondo = v / 12),
-                        sufijo: 'in',
-                        key: ValueKey('cf$i'),
-                      ),
-                      CampoNum(
-                        'Nariz',
-                        c.tramos[i].nariz * 12,
-                        (v) => onCambio(() => c.tramos[i].nariz = v / 12),
-                        sufijo: 'in',
-                        key: ValueKey('cn$i'),
-                      ),
-                      CampoNum(
-                        'Cascada',
-                        c.tramos[i].cascada * 12,
-                        (v) => onCambio(() => c.tramos[i].cascada = v / 12),
-                        sufijo: 'in',
-                        key: ValueKey('cc$i'),
-                      ),
+                      CampoNum('Largo', c.tramos[i].largo * 12, (v) => onCambio(() => c.tramos[i].largo = v / 12), sufijo: 'in', key: ValueKey('cl$i')),
+                      CampoNum('Fondo', c.tramos[i].fondo * 12, (v) => onCambio(() => c.tramos[i].fondo = v / 12), sufijo: 'in', key: ValueKey('cf$i')),
+                      CampoNum('Nariz', c.tramos[i].nariz * 12, (v) => onCambio(() => c.tramos[i].nariz = v / 12), sufijo: 'in', key: ValueKey('cn$i')),
+                      CampoNum('Cascada', c.tramos[i].cascada * 12, (v) => onCambio(() => c.tramos[i].cascada = v / 12), sufijo: 'in', key: ValueKey('cc$i')),
                     ]),
                   ),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => c.tramos.removeAt(i))),
@@ -191,7 +181,7 @@ class ExtrasEditor extends StatelessWidget {
             if (_notaCub(c.tipo) != null) Text(_notaCub(c.tipo)!, style: tt.bodySmall?.copyWith(color: Colors.orange.shade800)),
             const SizedBox(height: 8),
           ],
-          if (c.tipo != 'ninguna')
+          if (c.tipo != 'ninguna' && !proyecto.rapido)
             Plegable(
               titulo: 'Más opciones de cubierta',
               resumen: [
@@ -210,16 +200,8 @@ class ExtrasEditor extends StatelessWidget {
                 const SizedBox(height: 10),
                 if (c.modo != 'automatico')
                   filaCampos([
-                    CampoNum(
-                      'Importe del proveedor',
-                      c.importeProveedor,
-                      (v) => onCambio(() => c.importeProveedor = v),
-                      prefijo: '\$ ',
-                    ),
-                    desplegable<String>('Moneda', c.monedaProveedor, const {
-                      'MXN': 'MXN',
-                      'USD': 'USD',
-                    }, (v) => onCambio(() => c.monedaProveedor = v)),
+                    CampoNum('Importe del proveedor', c.importeProveedor, (v) => onCambio(() => c.importeProveedor = v), prefijo: '\$ '),
+                    desplegable<String>('Moneda', c.monedaProveedor, const {'MXN': 'MXN', 'USD': 'USD'}, (v) => onCambio(() => c.monedaProveedor = v)),
                   ]),
                 filaCampos([
                   CampoNum('Mano de obra cubierta', c.manoObra, (v) => onCambio(() => c.manoObra = v), prefijo: '\$ '),
@@ -261,13 +243,7 @@ class ExtrasEditor extends StatelessWidget {
                         decoration: const InputDecoration(labelText: 'Concepto', isDense: true),
                         onChanged: (v) => onCambio(() => e.lista[i].nombre = v),
                       ),
-                    CampoNum(
-                      'Cant.',
-                      e.lista[i].cant,
-                      (v) => onCambio(() => e.lista[i].cant = v),
-                      sufijo: _unidad(e.lista[i].id),
-                      key: ValueKey('lc$i'),
-                    ),
+                    CampoNum('Cant.', e.lista[i].cant, (v) => onCambio(() => e.lista[i].cant = v), sufijo: _unidad(e.lista[i].id), key: ValueKey('lc$i')),
                     CampoNum(
                       'Precio',
                       e.lista[i].precio ?? _precioLista(e.lista[i].id),
@@ -299,12 +275,7 @@ class ExtrasEditor extends StatelessWidget {
             value: proyecto.zocloAuto,
             onChanged: (v) => onCambio(() => proyecto.zocloAuto = v),
           ),
-          CampoNum(
-            'Barrotes 2×4×10 (solo si el proyecto los necesita)',
-            e.barrotes,
-            (v) => onCambio(() => e.barrotes = v),
-            sufijo: 'pz',
-          ),
+          CampoNum('Barrotes 2×4×10 (solo si el proyecto los necesita)', e.barrotes, (v) => onCambio(() => e.barrotes = v), sufijo: 'pz'),
           const SizedBox(height: 10),
           Plegable(
             titulo: 'Extras con el método anterior (por costo)',
@@ -312,22 +283,11 @@ class ExtrasEditor extends StatelessWidget {
             abierto: e.backsplash != 'ninguno' || e.lambrinPie2 > 0 || e.iluminacionM > 0 || e.zoclo != 'ninguno',
             hijos: [
               filaCampos([
-                desplegable<String>(
-                  'Backsplash',
-                  backs.containsKey(e.backsplash) ? e.backsplash : 'ninguno',
-                  backs,
-                  (v) => onCambio(() => e.backsplash = v),
-                ),
-                if (e.backsplash != 'ninguno')
-                  CampoNum('Área backsplash', e.backsplashPie2, (v) => onCambio(() => e.backsplashPie2 = v), sufijo: 'ft²'),
+                desplegable<String>('Backsplash', backs.containsKey(e.backsplash) ? e.backsplash : 'ninguno', backs, (v) => onCambio(() => e.backsplash = v)),
+                if (e.backsplash != 'ninguno') CampoNum('Área backsplash', e.backsplashPie2, (v) => onCambio(() => e.backsplashPie2 = v), sufijo: 'ft²'),
               ]),
               filaCampos([
-                desplegable<String>(
-                  'Zoclo extra',
-                  zoclos.containsKey(e.zoclo) ? e.zoclo : zoclos.keys.first,
-                  zoclos,
-                  (v) => onCambio(() => e.zoclo = v),
-                ),
+                desplegable<String>('Zoclo extra', zoclos.containsKey(e.zoclo) ? e.zoclo : zoclos.keys.first, zoclos, (v) => onCambio(() => e.zoclo = v)),
                 CampoNum('Lambrín', e.lambrinPie2, (v) => onCambio(() => e.lambrinPie2 = v), sufijo: 'ft²'),
                 CampoNum('Iluminación LED', e.iluminacionM, (v) => onCambio(() => e.iluminacionM = v), sufijo: 'm'),
               ]),
@@ -342,26 +302,9 @@ class ExtrasEditor extends StatelessWidget {
                       'repisa': 'Repisa',
                       'mensula': 'Ménsula',
                     }, (v) => onCambio(() => e.complementos[i].tipo = v)),
-                    CampoNum(
-                      'Ancho',
-                      e.complementos[i].ancho,
-                      (v) => onCambio(() => e.complementos[i].ancho = v),
-                      sufijo: 'in',
-                      key: ValueKey('xa$i'),
-                    ),
-                    CampoNum(
-                      'Fondo',
-                      e.complementos[i].fondo,
-                      (v) => onCambio(() => e.complementos[i].fondo = v),
-                      sufijo: 'in',
-                      key: ValueKey('xf$i'),
-                    ),
-                    CampoNum(
-                      'Cant.',
-                      e.complementos[i].cant,
-                      (v) => onCambio(() => e.complementos[i].cant = v),
-                      key: ValueKey('xc$i'),
-                    ),
+                    CampoNum('Ancho', e.complementos[i].ancho, (v) => onCambio(() => e.complementos[i].ancho = v), sufijo: 'in', key: ValueKey('xa$i')),
+                    CampoNum('Fondo', e.complementos[i].fondo, (v) => onCambio(() => e.complementos[i].fondo = v), sufijo: 'in', key: ValueKey('xf$i')),
+                    CampoNum('Cant.', e.complementos[i].cant, (v) => onCambio(() => e.complementos[i].cant = v), key: ValueKey('xc$i')),
                   ]),
                 ),
                 IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => e.complementos.removeAt(i))),
@@ -390,8 +333,7 @@ extension on ExtrasEditor {
   }
 
   String? _modoCub(String id) => _spec('cubiertas', id)?['modo'] as String?;
-  String? _notaCub(String id) =>
-      _spec('cubiertas', id)?['provisional'] == true ? _spec('cubiertas', id)!['nota'] as String? : null;
+  String? _notaCub(String id) => _spec('cubiertas', id)?['provisional'] == true ? _spec('cubiertas', id)!['nota'] as String? : null;
   double _precioLista(String id) => ((_spec('lista', id)?['precio'] ?? 0) as num).toDouble();
   String? _unidad(String id) => _spec('lista', id)?['unidad'] as String?;
 }

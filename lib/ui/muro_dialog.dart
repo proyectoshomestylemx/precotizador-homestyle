@@ -29,65 +29,83 @@ class CintaMuro extends StatelessWidget {
       final total = segs.fold(0.0, (a, s) => a + s.ancho.clamp(0, 1e9));
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(titulo, style: Theme.of(context).textTheme.labelMedium),
-          const SizedBox(height: 2),
-          Container(
-            height: 40,
-            decoration: BoxDecoration(border: Border.all(color: cs.onSurface, width: 1.2), borderRadius: BorderRadius.circular(3)),
-            child: total <= 0
-                ? const Center(child: Text('Captura la medida del muro'))
-                : Row(children: [
-                    for (final (i, s) in segs.indexed)
-                      if (s.ancho > 0)
-                        Expanded(
-                          flex: (s.ancho * 10).round().clamp(1, 1 << 30),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: s.clase == 'esquina'
-                                  ? cs.surfaceContainerHighest
-                                  : (_colores[s.clase] ?? cs.surface),
-                              border: i == segs.length - 1 ? null : Border(right: BorderSide(color: cs.onSurface, width: 1.2)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(titulo, style: Theme.of(context).textTheme.labelMedium),
+            const SizedBox(height: 2),
+            Container(
+              height: 40,
+              decoration: BoxDecoration(
+                border: Border.all(color: cs.onSurface, width: 1.2),
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: total <= 0
+                  ? const Center(child: Text('Captura la medida del muro'))
+                  : Row(
+                      children: [
+                        for (final (i, s) in segs.indexed)
+                          if (s.ancho > 0)
+                            Expanded(
+                              flex: (s.ancho * 10).round().clamp(1, 1 << 30),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: s.clase == 'esquina' ? cs.surfaceContainerHighest : (_colores[s.clase] ?? cs.surface),
+                                  border: i == segs.length - 1 ? null : Border(right: BorderSide(color: cs.onSurface, width: 1.2)),
+                                ),
+                                alignment: Alignment.center,
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '${numero(s.ancho)}″',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
+                                          color: _colores.containsKey(s.clase) ? const Color(0xFF1B2530) : cs.onSurface,
+                                        ),
+                                      ),
+                                      Text(
+                                        s.nombre,
+                                        style: TextStyle(fontSize: 11, color: _colores.containsKey(s.clase) ? const Color(0xFF1B2530) : cs.onSurfaceVariant),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                Text('${numero(s.ancho)}″',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13,
-                                        color: _colores.containsKey(s.clase) ? const Color(0xFF1B2530) : cs.onSurface)),
-                                Text(s.nombre,
-                                    style: TextStyle(
-                                        fontSize: 11, color: _colores.containsKey(s.clase) ? const Color(0xFF1B2530) : cs.onSurfaceVariant)),
-                              ]),
-                            ),
-                          ),
-                        ),
-                  ]),
-          ),
-        ]),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       );
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      fila('Arriba · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: false)),
-      fila('Abajo · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: true)),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        fila('Arriba · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: false)),
+        fila('Abajo · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: true)),
+      ],
+    );
   }
 }
 
-Future<Muro?> editarMuro(BuildContext context, Modelo m, Muro x, Acabado acabado) {
+Future<Muro?> editarMuro(BuildContext context, Modelo m, Muro x, Acabado acabado, {bool rapido = false}) {
   final ancho = MediaQuery.of(context).size.width;
-  final pagina = _MuroEditor(m: m, original: x, acabado: acabado);
+  final pagina = _MuroEditor(m: m, original: x, acabado: acabado, rapido: rapido);
   if (ancho < 700) {
     return Navigator.of(context).push<Muro>(MaterialPageRoute(builder: (_) => pagina, fullscreenDialog: true));
   }
   return showDialog<Muro>(
     context: context,
-    builder: (_) => Dialog(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680, maxHeight: 860), child: pagina)),
+    builder: (_) => Dialog(
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 680, maxHeight: 860), child: pagina),
+    ),
   );
 }
 
@@ -95,7 +113,8 @@ class _MuroEditor extends StatefulWidget {
   final Modelo m;
   final Muro original;
   final Acabado acabado;
-  const _MuroEditor({required this.m, required this.original, required this.acabado});
+  final bool rapido;
+  const _MuroEditor({required this.m, required this.original, required this.acabado, this.rapido = false});
   @override
   State<_MuroEditor> createState() => _MuroEditorState();
 }
@@ -109,6 +128,7 @@ class _MuroEditorState extends State<_MuroEditor> {
     final a = desp.altosSuperiores(fondo);
     return a.isNotEmpty ? a : desp.altosSuperiores(12);
   }
+
   late final TextEditingController _nombre = TextEditingController(text: x.nombre);
 
   void _c(VoidCallback f) => setState(f);
@@ -121,57 +141,110 @@ class _MuroEditorState extends State<_MuroEditor> {
   }
 
   Widget _punta(String titulo, Punta p) {
-    final torres = {for (final t in desp.torres) t.clave: '${t.codigo} · ${t.descripcion}'};
-    if (p.tipo == TipoPunta.torre && !torres.containsKey(p.clave) && torres.isNotEmpty) {
-      final pref = desp.torres.where((t) => t.codigo == 'PA3690');
-      p.clave = pref.isNotEmpty ? pref.first.clave : torres.keys.first;
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      desplegable<TipoPunta>(titulo, p.tipo, {for (final t in TipoPunta.values) t: t.titulo}, (v) => _c(() => p.tipo = v)),
-      if (p.tipo == TipoPunta.torre) ...[
-        const SizedBox(height: 8),
-        desplegable<int>('Torre', p.clave, torres, (v) => _c(() => p.clave = v)),
+    final rapido = widget.rapido;
+    final torres = {0: 'Torre a medida (estándar)', for (final t in desp.torres) t.clave: '${t.codigo} · ${t.descripcion}'};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        desplegable<TipoPunta>(
+          titulo,
+          p.tipo,
+          {for (final t in TipoPunta.values) t: t.titulo},
+          (v) => _c(() {
+            p.tipo = v;
+            if (v == TipoPunta.torre) {
+              p
+                ..clave = 0
+                ..ancho = 24
+                ..alto = 84
+                ..fondo = 24;
+            }
+            if (v == TipoPunta.hueco) {
+              p
+                ..ancho = 36
+                ..refri = true;
+            }
+          }),
+        ),
+        if (p.tipo == TipoPunta.esquinero) ...[
+          const SizedBox(height: 8),
+          desplegable<String>('Esquinero', p.codigo, {'ER36': 'En L de 36″ (estándar)', 'BC45PA': 'Ciego de 45″'}, (v) => _c(() => p.codigo = v)),
+        ],
+        if (p.tipo == TipoPunta.torre) ...[
+          if (!rapido) ...[const SizedBox(height: 8), desplegable<int>('Torre', p.clave, torres, (v) => _c(() => p.clave = v))],
+          if (p.clave == 0) ...[
+            const SizedBox(height: 8),
+            filaCampos([
+              CampoNum('Ancho', p.ancho, (v) => _c(() => p.ancho = v), sufijo: 'in', key: ValueKey('ta${p.hashCode}')),
+              CampoNum('Alto', p.alto, (v) => _c(() => p.alto = v), sufijo: 'in', key: ValueKey('th${p.hashCode}')),
+              CampoNum('Fondo', p.fondo, (v) => _c(() => p.fondo = v), sufijo: 'in', key: ValueKey('tf${p.hashCode}')),
+            ]),
+          ],
+        ],
+        if (p.tipo == TipoPunta.hueco) ...[
+          const SizedBox(height: 8),
+          CampoNum('Ancho del hueco', p.ancho, (v) => _c(() => p.ancho = v), sufijo: 'in'),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('Es refri: costados y superior encima'),
+            value: p.refri,
+            onChanged: (v) => _c(() => p.refri = v ?? false),
+          ),
+        ],
       ],
-      if (p.tipo == TipoPunta.hueco) ...[
-        const SizedBox(height: 8),
-        CampoNum('Ancho del hueco', p.ancho, (v) => _c(() => p.ancho = v), sufijo: 'in'),
-      ],
-    ]);
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final m = widget.m;
+    final rapido = widget.rapido;
     final tt = Theme.of(context).textTheme;
     final tarjas = <int, String>{0: 'Sin tarja'};
     for (final p in m.catalogo) {
-      final mt = RegExp(r'^SB(\d+)$').firstMatch(p.codigo.trim());
-      if (mt != null) tarjas[int.parse(mt.group(1)!)] = 'Tarja ${mt.group(1)}"';
+      final mt = RegExp(r'^SBA?(\d+)$').firstMatch(p.codigo.trim());
+      if (mt != null) {
+        final n = int.parse(mt.group(1)!);
+        tarjas[n] = n == 36 ? 'Tarja de 36″ (estándar)' : 'Tarja de $n″';
+      }
     }
     final ft = (x.largo / 12).floor();
     final previa = desp.desglosar(x.tramos(m), widget.acabado);
+    Widget zona(String t, [String? ayuda]) => Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(t, style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+          if (ayuda != null) Text(ayuda, style: tt.bodySmall),
+        ],
+      ),
+    );
     final campos = <Widget>[
-      TextField(controller: _nombre, decoration: const InputDecoration(labelText: 'Nombre (ej. Muro A, muro tarja)'), onChanged: (v) => x.nombre = v),
-      const SizedBox(height: 12),
-      Text('Medida total, de pared a pared', style: tt.titleSmall),
-      const SizedBox(height: 8),
+      TextField(
+        controller: _nombre,
+        decoration: const InputDecoration(labelText: 'Nombre (ej. Muro tarja, muro estufa)'),
+        onChanged: (v) => x.nombre = v,
+      ),
+      zona('Medida total, de pared a pared'),
       filaCampos([
-        CampoNum('Pies', x.largo > 0 ? ft.toDouble() : 0, (v) => _c(() => x.largo = v * 12 + (x.largo - ((x.largo / 12).floor()) * 12)),
-            key: const ValueKey('mp')),
-        CampoNum('+ pulgadas', x.largo > 0 ? x.largo - ft * 12 : 0, (v) => _c(() => x.largo = ((x.largo / 12).floor()) * 12 + v),
-            key: const ValueKey('mi')),
+        CampoNum(
+          'Pies',
+          x.largo > 0 ? ft.toDouble() : 0,
+          (v) => _c(() => x.largo = v * 12 + (x.largo - ((x.largo / 12).floor()) * 12)),
+          key: const ValueKey('mp'),
+        ),
+        CampoNum('+ pulgadas', x.largo > 0 ? x.largo - ft * 12 : 0, (v) => _c(() => x.largo = ((x.largo / 12).floor()) * 12 + v), key: const ValueKey('mi')),
       ]),
       Text('= ${numero(x.largo)}″ (${numero(x.largo / 12)} ft)', style: tt.bodySmall),
-      const SizedBox(height: 14),
+      const SizedBox(height: 12),
       CintaMuro(modelo: m, muro: x),
       for (final a in x.avisos(m)) Text('• $a', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      const SizedBox(height: 12),
-      Text('¿Qué hay en cada punta?', style: tt.titleSmall),
-      const SizedBox(height: 8),
+      zona('¿Qué hay en cada punta?', 'En una esquina, el esquinero se cobra en un solo muro; en el otro marca que va en el otro muro.'),
       filaCampos([_punta('Punta izquierda', x.izquierda), _punta('Punta derecha', x.derecha)]),
-      Text('La esquina mide 36″ en los dos muros. Cóbrala con “Esquinero” en un muro y marca “Esquina ya cobrada” en el otro.',
-          style: tt.bodySmall),
-      const Divider(height: 28),
+      zona('Abajo'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Gabinetes inferiores'),
@@ -181,14 +254,55 @@ class _MuroEditorState extends State<_MuroEditor> {
       if (x.inferiores) ...[
         filaCampos([
           desplegable<int>('Tarja', x.tarja, tarjas, (v) => _c(() => x.tarja = v)),
-          desplegable<int>('Cajoneras 18″', x.cajoneras, {for (var i = 0; i <= 4; i++) i: '$i'}, (v) => _c(() => x.cajoneras = v)),
+          desplegable<String>('Estufa', x.estufa, const {
+            'ninguna': 'No va en este muro',
+            'piso': 'Estufa de piso (hueco)',
+            'parrilla': 'Parrilla (base abajo)',
+          }, (v) => _c(() => x.estufa = v)),
         ]),
-        desplegable<double>('Fondo de inferiores', x.fondoInferior,
-            {24: '24″ (estándar)', 23: '23″', 20: '20″', 18: '18″', 15: '15″', 12: '12″'}, (v) => _c(() => x.fondoInferior = v)),
-        const SizedBox(height: 10),
-        CampoNum('Hueco en medio (estufa libre, lavavajillas)', x.huecoInferior, (v) => _c(() => x.huecoInferior = v), sufijo: 'in'),
-        const SizedBox(height: 8),
+        if (x.estufa != 'ninguna')
+          filaCampos([
+            desplegable<double>('Ancho de estufa', x.anchoEstufa, {24.0: '24″', 30.0: '30″ (estándar)', 36.0: '36″'}, (v) => _c(() => x.anchoEstufa = v)),
+          ]),
+        filaCampos([
+          desplegable<int>('Cajoneras', x.cajoneras, {for (var i = 0; i <= 4; i++) i: i == 0 ? 'Sin cajonera' : '$i'}, (v) => _c(() => x.cajoneras = v)),
+          if (x.cajoneras > 0)
+            desplegable<double>('Ancho de cajonera', x.anchoCajonera, {
+              for (final a in [12.0, 15.0, 18.0, 21.0, 24.0, 30.0, 36.0]) a: a == 21 ? '21″ (estándar)' : '${numero(a)}″',
+            }, (v) => _c(() => x.anchoCajonera = v)),
+          if (x.cajoneras > 0) desplegable<int>('Cajones', x.cajones, const {2: '2', 3: '3 (estándar)', 4: '4'}, (v) => _c(() => x.cajones = v)),
+        ]),
+        if (!rapido) ...[
+          filaCampos([
+            desplegable<double>('Fondo de inferiores', x.fondoInferior, {
+              24: '24″ (estándar)',
+              23: '23″',
+              20: '20″',
+              18: '18″',
+              15: '15″',
+              12: '12″',
+            }, (v) => _c(() => x.fondoInferior = v)),
+            CampoNum('Otro hueco (lavavajillas)', x.huecoInferior, (v) => _c(() => x.huecoInferior = v), sufijo: 'in'),
+          ]),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Bases de puerta alta (estándar)'),
+            subtitle: const Text('Apagado: bases de cajón y puerta'),
+            value: x.puertaAlta,
+            onChanged: (v) => _c(() => x.puertaAlta = v),
+          ),
+          if (x.tarja > 0)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('Tarja con antifugas (estándar)'),
+              value: x.tarjaAntifugas,
+              onChanged: (v) => _c(() => x.tarjaAntifugas = v),
+            ),
+        ],
       ],
+      zona('Arriba'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('Gabinetes superiores'),
@@ -197,61 +311,88 @@ class _MuroEditorState extends State<_MuroEditor> {
       ),
       if (x.superiores) ...[
         filaCampos([
-          desplegable<double>('Fondo', x.fondoSuperior, {12: '12″ (estándar)', 15: '15″', 24: '24″'}, (v) => _c(() {
+          if (!rapido)
+            desplegable<double>(
+              'Fondo',
+              x.fondoSuperior,
+              {12: '12″ (estándar)', 15: '15″', 24: '24″'},
+              (v) => _c(() {
                 x.fondoSuperior = v;
                 final altos = _altos(v);
                 if (!altos.contains(x.altoSuperior)) x.altoSuperior = altos.first;
-              })),
-          desplegable<double>('Alto', x.altoSuperior, {for (final a in _altos(x.fondoSuperior)) a: '${numero(a)}″'},
-              (v) => _c(() => x.altoSuperior = v)),
+              }),
+            ),
+          desplegable<double>('Alto de superiores', x.altoSuperior, {
+            for (final a in _altos(x.fondoSuperior)) a: a == 36 ? '36″ (estándar)' : '${numero(a)}″',
+          }, (v) => _c(() => x.altoSuperior = v)),
         ]),
-        CampoNum('Espacio sin superiores (campana, ventana, repisa)', x.sinSuperior, (v) => _c(() => x.sinSuperior = v), sufijo: 'in'),
-        const SizedBox(height: 8),
+        CampoNum('Espacio sin superiores (campana, ventana)', x.sinSuperior, (v) => _c(() => x.sinSuperior = v), sufijo: 'in'),
       ],
-      desplegable<String>('Cierre', x.cierre, {'Estándar': 'Sencillo (estándar)', 'Lento': 'Lento', 'Ninguno': 'Ninguno'},
-          (v) => _c(() => x.cierre = v)),
-      const SizedBox(height: 8),
-      Text('Complementos que se agregan solos', style: tt.titleSmall),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Ajustes de 3″ en las puntas contra pared o hueco'),
-        value: x.ajustesAuto,
-        onChanged: (v) => _c(() => x.ajustesAuto = v),
-      ),
-      if (x.superiores && x.puntas.any((pt) => pt.tipo == TipoPunta.esquinero || pt.tipo == TipoPunta.esquinaOtroMuro))
+      if (!rapido) ...[
+        zona('Cierre y complementos'),
+        desplegable<String>('Cierre', x.cierre, {'Estándar': 'Sencillo (estándar)', 'Lento': 'Lento', 'Ninguno': 'Ninguno'}, (v) => _c(() => x.cierre = v)),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Superior de esquina (EW24, ocupa 24″ en cada muro)'),
-          value: x.esquineroSuperior,
-          onChanged: (v) => _c(() => x.esquineroSuperior = v),
+          dense: true,
+          title: const Text('Costados automáticos (refri y lados visibles)'),
+          value: x.costadosAuto,
+          onChanged: (v) => _c(() => x.costadosAuto = v),
         ),
-      if (x.superiores)
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Vista al techo arriba de los superiores'),
-          value: x.vistaTecho,
-          onChanged: (v) => _c(() => x.vistaTecho = v),
+          dense: true,
+          title: const Text('Ajustes de 3″ en las puntas contra pared o hueco'),
+          value: x.ajustesAuto,
+          onChanged: (v) => _c(() => x.ajustesAuto = v),
         ),
-      const SizedBox(height: 14),
-      Text('Módulos que salen', style: tt.titleSmall),
-      const SizedBox(height: 4),
-      Text(previa.gabinetes.isEmpty
-          ? 'Ninguno todavía.'
-          : [
-              ...previa.gabinetes.map((g) => '${numero(g.cant)} × ${(g.pieza ?? m.porClave[g.clave])?.codigo ?? '?'}'),
-              ...previa.complementos.map((c) => '${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion ?? '?'}'),
-            ].join(' · ')),
-      for (final n in previa.notas) Text('• $n', style: tt.bodySmall),
+        if (x.superiores && x.puntas.any((pt) => pt.tipo == TipoPunta.esquinero || pt.tipo == TipoPunta.esquinaOtroMuro))
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Esquinero de arriba (EW24, ocupa 24″ en cada muro)'),
+            value: x.esquineroSuperior,
+            onChanged: (v) => _c(() => x.esquineroSuperior = v),
+          ),
+        if (x.superiores)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Vista al techo arriba de los superiores'),
+            value: x.vistaTecho,
+            onChanged: (v) => _c(() => x.vistaTecho = v),
+          ),
+      ],
+      zona(rapido ? 'Estándares que se usan' : 'Módulos que salen'),
+      if (rapido)
+        Text(x.estandares(m).isEmpty ? 'Ninguno todavía.' : x.estandares(m).join(' · '))
+      else
+        Text(
+          previa.gabinetes.isEmpty
+              ? 'Ninguno todavía.'
+              : [
+                  ...previa.gabinetes.map((g) => '${numero(g.cant)} × ${(g.pieza ?? m.porClave[g.clave])?.codigo ?? '?'}'),
+                  ...previa.paneles.map((c) => '${numero(c.cant)} × costado ${numero(c.ancho)}″ × ${numero(c.alto)}″'),
+                  ...previa.complementos.map((c) => '${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion ?? '?'}'),
+                ].join(' · '),
+        ),
+      if (!rapido)
+        for (final n in previa.notas) Text('• $n', style: tt.bodySmall),
     ];
     return Scaffold(
       appBar: AppBar(
         title: Text(x.nombre.isEmpty ? 'Muro' : x.nombre),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, x), child: const Text('Guardar')),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: FilledButton(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10)),
+              onPressed: () => Navigator.pop(context, x),
+              child: const Text('Guardar'),
+            ),
+          ),
         ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: campos),
     );
   }
 }
-

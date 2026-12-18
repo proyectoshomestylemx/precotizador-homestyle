@@ -42,7 +42,11 @@ void main() {
       // Guardar y volver a leer conserva todo.
       final copia = Proyecto.fromJson(jsonDecode(jsonEncode(p.toJson())));
       expect(Cotizacion.calcular(m, copia).costo, closeTo(cot.costo, 0.001));
-      await t.pumpWidget(MaterialApp(home: ProyectoPage(repo: repo, proyecto: p)));
+      await t.pumpWidget(
+        MaterialApp(
+          home: ProyectoPage(repo: repo, proyecto: p),
+        ),
+      );
       await t.pump(const Duration(milliseconds: 100));
       expect(find.text('Prueba'), findsWidgets);
     });

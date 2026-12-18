@@ -14,12 +14,12 @@ class PrecioMaterial {
   final double max;
 
   PrecioMaterial.fromJson(Map<String, dynamic> j)
-      : nombre = j['nombre'] as String,
-        pie2 = _d(j['pie2']),
-        um = (j['um'] ?? '').toString(),
-        cant = _d(j['cant']) == 0 ? 1 : _d(j['cant']),
-        min = _d(j['min']),
-        max = _d(j['max']);
+    : nombre = j['nombre'] as String,
+      pie2 = _d(j['pie2']),
+      um = (j['um'] ?? '').toString(),
+      cant = _d(j['cant']) == 0 ? 1 : _d(j['cant']),
+      min = _d(j['min']),
+      max = _d(j['max']);
 }
 
 class Marca {
@@ -40,38 +40,33 @@ class Ciudad {
   final String nombre;
   final double km, viaticos, hospedaje, casetas;
   Ciudad.fromJson(Map<String, dynamic> j)
-      : nombre = j['nombre'] as String,
-        km = _d(j['km']),
-        viaticos = _d(j['viaticos']),
-        hospedaje = _d(j['hospedaje']),
-        casetas = _d(j['casetas']);
+    : nombre = j['nombre'] as String,
+      km = _d(j['km']),
+      viaticos = _d(j['viaticos']),
+      hospedaje = _d(j['hospedaje']),
+      casetas = _d(j['casetas']);
 }
 
 class Unidad {
   final String nombre;
   final double rendimiento;
-  Unidad.fromJson(Map<String, dynamic> j)
-      : nombre = j['nombre'] as String,
-        rendimiento = _d(j['rendimiento']);
+  Unidad.fromJson(Map<String, dynamic> j) : nombre = j['nombre'] as String, rendimiento = _d(j['rendimiento']);
 }
 
 class Empleado {
   final String nombre, departamento;
   final double semanal;
   Empleado.fromJson(Map<String, dynamic> j)
-      : nombre = (j['nombre'] ?? '') as String,
-        departamento = (j['departamento'] ?? '') as String,
-        semanal = _d(j['semanal']);
+    : nombre = (j['nombre'] ?? '') as String,
+      departamento = (j['departamento'] ?? '') as String,
+      semanal = _d(j['semanal']);
   double get porHora => semanal / 48;
 }
 
 class AccesorioVenta {
   final String tipo, modelo;
   final double precio;
-  AccesorioVenta.fromJson(Map<String, dynamic> j)
-      : tipo = j['tipo'] as String,
-        modelo = j['modelo'] as String,
-        precio = _d(j['precio']);
+  AccesorioVenta.fromJson(Map<String, dynamic> j) : tipo = j['tipo'] as String, modelo = j['modelo'] as String, precio = _d(j['precio']);
 }
 
 class TipoPrecio {
@@ -135,33 +130,33 @@ class Modelo {
     return _d(v);
   }
 
-  List<Map<String, dynamic>> extraLista(String k) =>
-      ((extras[k] as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
+  List<Map<String, dynamic>> extraLista(String k) => ((extras[k] as List?) ?? const []).map((e) => (e as Map).cast<String, dynamic>()).toList();
 
   Modelo._(
-      this.raw,
-      this.version,
-      this.fecha,
-      this.fuente,
-      this.op,
-      this.refs,
-      this.precios,
-      this.lineas,
-      this.chapacintas,
-      this.jaladerasIntegradas,
-      this.jaladerasHandyHome,
-      this.ciudades,
-      this.unidades,
-      this.sueldos,
-      this.accesoriosVenta,
-      this.catalogo,
-      this.porClave,
-      this.tiposPrecio,
-      this.iva,
-      this.ivaDefault,
-      this.comision,
-      this.pagos,
-      this.vigenciaDias);
+    this.raw,
+    this.version,
+    this.fecha,
+    this.fuente,
+    this.op,
+    this.refs,
+    this.precios,
+    this.lineas,
+    this.chapacintas,
+    this.jaladerasIntegradas,
+    this.jaladerasHandyHome,
+    this.ciudades,
+    this.unidades,
+    this.sueldos,
+    this.accesoriosVenta,
+    this.catalogo,
+    this.porClave,
+    this.tiposPrecio,
+    this.iva,
+    this.ivaDefault,
+    this.comision,
+    this.pagos,
+    this.vigenciaDias,
+  );
 
   factory Modelo.fromJson(Map<String, dynamic> j) {
     final precios = <String, PrecioMaterial>{};
@@ -179,8 +174,7 @@ class Modelo {
         marcas.add(Marca('Formaica', ms.map((m) => m['nombre'].toString()).toSet().toList()));
       } else {
         for (final m in ms) {
-          marcas.add(Marca(m['nombre'].toString(),
-              (m['colores'] as List).map((e) => e.toString()).toSet().toList()));
+          marcas.add(Marca(m['nombre'].toString(), (m['colores'] as List).map((e) => e.toString()).toSet().toList()));
         }
       }
       lineas.add(Linea(l['codigo'], l['nombre'], l['tipoPrecio'], marcas));
@@ -229,8 +223,7 @@ class Modelo {
   Unidad unidad(String n) => unidades.firstWhere((u) => u.nombre == n, orElse: () => unidades.first);
 
   /// Líneas que tienen al menos un color con precio (las demás no se pueden cotizar).
-  List<Linea> get lineasCotizables =>
-      lineas.where((l) => l.marcas.any((m) => m.colores.isNotEmpty)).toList();
+  List<Linea> get lineasCotizables => lineas.where((l) => l.marcas.any((m) => m.colores.isNotEmpty)).toList();
 }
 
 double _d(dynamic v) {

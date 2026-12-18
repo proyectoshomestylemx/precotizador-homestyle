@@ -30,10 +30,13 @@ void main() {
   test('Gabinetes especiales iguales al Excel', () {
     final base = piezaParametrica(tipo: 'B', ancho: 27, alto: 30.5, fondo: 12, entrepanos: 2, bisagras: 4, push: 2);
     final refri = piezaParametrica(tipo: 'W', ancho: 16, alto: 40, fondo: 30, entrepanos: 1, bisagras: 4, push: 2);
-    final r = Motor(m).calcular(gabinetes: [
-      LineaGabinete(clave: -1, pieza: base, acabado: monarca),
-      LineaGabinete(clave: -1, pieza: refri, acabado: monarca),
-    ], ajustes: aj);
+    final r = Motor(m).calcular(
+      gabinetes: [
+        LineaGabinete(clave: -1, pieza: base, acabado: monarca),
+        LineaGabinete(clave: -1, pieza: refri, acabado: monarca),
+      ],
+      ajustes: aj,
+    );
     expect(r.partidas[0].materiales, closeTo(1261.11, 0.01));
     expect(r.partidas[0].horas, closeTo(1.5015, 0.0001));
     expect(r.partidas[1].materiales, closeTo(1285.65, 0.01));
@@ -41,12 +44,16 @@ void main() {
   });
 
   test('Zoclo de aluminio, ajustes y vistas iguales al Excel', () {
-    final r = Motor(m).calcular(gabinetes: [], complementos: [
-      LineaComplemento(clave: 338, cant: 3, ancho: 96, alto: 4, acabado: monarca),
-      LineaComplemento(clave: 340, ancho: 2, alto: 30.5, acabado: monarca),
-      LineaComplemento(clave: 341, ancho: 48, alto: 4, acabado: monarca),
-      LineaComplemento(clave: 341, cant: 2, ancho: 96, alto: 4, acabado: blanca),
-    ], ajustes: aj);
+    final r = Motor(m).calcular(
+      gabinetes: [],
+      complementos: [
+        LineaComplemento(clave: 338, cant: 3, ancho: 96, alto: 4, acabado: monarca),
+        LineaComplemento(clave: 340, ancho: 2, alto: 30.5, acabado: monarca),
+        LineaComplemento(clave: 341, ancho: 48, alto: 4, acabado: monarca),
+        LineaComplemento(clave: 341, cant: 2, ancho: 96, alto: 4, acabado: blanca),
+      ],
+      ajustes: aj,
+    );
     expect(r.partidas.map((p) => p.materiales.toStringAsFixed(2)).toList(), ['937.95', '57.21', '99.78', '422.48']);
     expect(r.partidas.map((p) => p.horas).toList(), [closeTo(0.6, 1e-9), 0.2, 0.2, 0.4]);
   });

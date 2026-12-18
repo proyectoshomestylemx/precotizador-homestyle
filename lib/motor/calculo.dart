@@ -15,29 +15,16 @@ class Acabado {
   String color;
   String jaladera; // Ninguna | HandyHome | Integrada
   String modeloJaladera;
-  Acabado({
-    required this.linea,
-    required this.marca,
-    required this.color,
-    this.jaladera = 'Ninguna',
-    this.modeloJaladera = '',
-  });
-  Acabado copia() => Acabado(
-      linea: linea, marca: marca, color: color, jaladera: jaladera, modeloJaladera: modeloJaladera);
-  Map<String, dynamic> toJson() => {
-        'linea': linea,
-        'marca': marca,
-        'color': color,
-        'jaladera': jaladera,
-        'modeloJaladera': modeloJaladera,
-      };
+  Acabado({required this.linea, required this.marca, required this.color, this.jaladera = 'Ninguna', this.modeloJaladera = ''});
+  Acabado copia() => Acabado(linea: linea, marca: marca, color: color, jaladera: jaladera, modeloJaladera: modeloJaladera);
+  Map<String, dynamic> toJson() => {'linea': linea, 'marca': marca, 'color': color, 'jaladera': jaladera, 'modeloJaladera': modeloJaladera};
   factory Acabado.fromJson(Map<String, dynamic> j) => Acabado(
-        linea: j['linea'] ?? '',
-        marca: j['marca'] ?? '',
-        color: j['color'] ?? '',
-        jaladera: j['jaladera'] ?? 'Ninguna',
-        modeloJaladera: j['modeloJaladera'] ?? '',
-      );
+    linea: j['linea'] ?? '',
+    marca: j['marca'] ?? '',
+    color: j['color'] ?? '',
+    jaladera: j['jaladera'] ?? 'Ninguna',
+    modeloJaladera: j['modeloJaladera'] ?? '',
+  );
 }
 
 String etiquetaAcabado(Acabado a) =>
@@ -79,15 +66,7 @@ class LineaPanel {
   final double espesorMensula; // pulgadas, solo ménsula
   final Acabado acabado;
   final String origen;
-  LineaPanel({
-    required this.clave,
-    this.cant = 1,
-    required this.ancho,
-    required this.alto,
-    this.espesorMensula = 0,
-    required this.acabado,
-    this.origen = '',
-  });
+  LineaPanel({required this.clave, this.cant = 1, required this.ancho, required this.alto, this.espesorMensula = 0, required this.acabado, this.origen = ''});
 }
 
 /// Zoclo, ajuste o vista (bloque COMPLEM. de COT).
@@ -98,14 +77,7 @@ class LineaComplemento {
   final double alto; // pulgadas
   final Acabado acabado;
   final String origen;
-  LineaComplemento({
-    required this.clave,
-    this.cant = 1,
-    required this.ancho,
-    required this.alto,
-    required this.acabado,
-    this.origen = '',
-  });
+  LineaComplemento({required this.clave, this.cant = 1, required this.ancho, required this.alto, required this.acabado, this.origen = ''});
 }
 
 class Ajustes {
@@ -159,8 +131,16 @@ class ResultadoCalculo {
   final double kmRecorrido;
   final double accesoriosVenta;
   final List<String> avisos;
-  ResultadoCalculo(this.partidas, this.resumen, this.horasProduccion, this.horasInstalacion,
-      this.diasInstalacion, this.kmRecorrido, this.accesoriosVenta, this.avisos);
+  ResultadoCalculo(
+    this.partidas,
+    this.resumen,
+    this.horasProduccion,
+    this.horasInstalacion,
+    this.diasInstalacion,
+    this.kmRecorrido,
+    this.accesoriosVenta,
+    this.avisos,
+  );
 
   /// Costo total del proyecto (margen 0 %): costos del Excel + accesorios de venta.
   double get costoTotal => resumen.totalCostos + accesoriosVenta;
@@ -213,13 +193,15 @@ class Motor {
       final p = CostoPartida(g.codigo, g.descripcion, it.origen, q)..acabado = etiquetaAcabado(ln);
       // C: estructura
       if (!it.interiorColor) {
-        p.estructura = (roundUp(g.n('hBlanca58'), 2) * m.ref('blanca58') +
+        p.estructura =
+            (roundUp(g.n('hBlanca58'), 2) * m.ref('blanca58') +
                 roundUp(g.n('hBlanca12'), 2) * m.ref('blanca12') +
                 roundUp(g.n('hMdf14'), 2) * m.ref('mdf14') +
                 roundUp(g.n('hTriplay'), 2) * m.ref('triplay')) *
             q;
       } else {
-        p.estructura = ((cft > 0 ? roundUp(g.n('blancaPie2'), 2) / cft * cprice : 0) +
+        p.estructura =
+            ((cft > 0 ? roundUp(g.n('blancaPie2'), 2) / cft * cprice : 0) +
                 roundUp(g.n('hBlanca12'), 2) * m.ref('blanca12') +
                 roundUp(g.n('hMdf14'), 2) * m.ref('mdf14') +
                 roundUp(g.n('hTriplay'), 2) * m.ref('triplay')) *
@@ -231,7 +213,8 @@ class Motor {
         p.frentes = roundUp(g.n('hColor') + extra, 4) * cprice * q;
       }
       // E: insumos
-      double e = (it.interiorColor ? g.n('ccCajon') : g.n('ccBlanco')) * fc * m.ref('cubrecantoBlanco') +
+      double e =
+          (it.interiorColor ? g.n('ccCajon') : g.n('ccBlanco')) * fc * m.ref('cubrecantoBlanco') +
           g.n('hFormaica') * m.ref('formaicaBlanca') +
           g.n('hAluminio') * m.ref('formaicaAluminio');
       for (final k in ['clavos', 'chilillo2', 'chilillo15', 'chilillo1', 'taquete', 'pija', 'tapas', 'topes', 'soportes']) {
@@ -249,9 +232,7 @@ class Motor {
         br = g.n('bisEasy') * q;
         bs = (cierre == 'Ninguno' || frente == 'Ninguna') ? 0 : g.n('bisDiag') * q;
       }
-      final double t = (cierre == 'Estándar' || cierre.isEmpty)
-          ? g.n('rielesSimples') * q + g.n('rieles') * q
-          : g.n('rielesSimples') * q;
+      final double t = (cierre == 'Estándar' || cierre.isEmpty) ? g.n('rielesSimples') * q + g.n('rieles') * q : g.n('rielesSimples') * q;
       final double u = (cierre == 'Lento' || cierre.isEmpty) ? g.n('rieles') * q : 0;
       final v = g.n('piston') * q;
       final jt = ln.jaladera;
@@ -266,8 +247,7 @@ class Motor {
           w = br / 2 + bp / 2 + bq / 2 + bs + ((pref == 'ES' || pref == 'CE') ? 1 : t) + u;
         }
         if (jt == 'Integrada') {
-          x = ((g.ancho / 12) / 10) *
-              (bp / 2 + bq / 2 + br / 2 + bs / 2 + (pref == 'ES' ? (t + u) / 2 : (t + u)));
+          x = ((g.ancho / 12) / 10) * (bp / 2 + bq / 2 + br / 2 + bs / 2 + (pref == 'ES' ? (t + u) / 2 : (t + u)));
         }
         if (jt == 'Ninguna') y = br / 2 + bp / 2 + bq / 2 + bs + t + u;
       }
@@ -276,10 +256,7 @@ class Motor {
         f += (bp + bq) * m.ref('bisagraBlum') + m.ref('bisagraEasy') * br + m.ref('bisagraDiagonal') * bs;
       }
       if (sistema == 'Estándar') {
-        f += m.ref('bisagraSencilla') * bp +
-            m.ref('bisagraLenta') * bq +
-            m.ref('bisagraEasy') * br +
-            m.ref('bisagraDiagonal') * bs;
+        f += m.ref('bisagraSencilla') * bp + m.ref('bisagraLenta') * bq + m.ref('bisagraEasy') * br + m.ref('bisagraDiagonal') * bs;
       }
       final p24 = g.fondo == 24;
       f += (p24 ? m.ref('rielLento20') : m.ref('rielLento16')) * (it.aventos ? 0 : u);
@@ -314,14 +291,13 @@ class Motor {
       final chapP = m.precio(m.chapacintas[ln.color]);
       final b = it.ancho, h = it.alto, gp = it.espesorMensula;
       final p = CostoPartida(g.codigo, g.descripcion, it.origen, q)..acabado = etiquetaAcabado(ln);
-      p.estructura = (roundUp(g.n('hBlanca58'), 4) * m.ref('blanca58') +
+      p.estructura =
+          (roundUp(g.n('hBlanca58'), 4) * m.ref('blanca58') +
               roundUp(g.n('hBlanca12'), 4) * m.ref('blanca12') +
               roundUp(g.n('hMdf14'), 4) * m.ref('mdf14') +
               roundUp(g.n('hTriplay'), 4) * m.ref('triplay')) *
           q;
-      final area = g.codigo == 'ME'
-          ? (b * h) * 2 / 144 + (gp * h) * 2 / 144 + (b * gp) / 144
-          : b * h / 144;
+      final area = g.codigo == 'ME' ? (b * h) * 2 / 144 + (gp * h) * 2 / 144 + (b * gp) / 144 : b * h / 144;
       p.frentes = area * (cprice / cft) * q;
       final per = (b * 2 + h * 2) / 12;
       p.insumos = (ln.linea == 'Form. Text.' ? per / 48 : per) * fc * chapP * q;
@@ -383,8 +359,7 @@ class Motor {
     final maq = _op('maquinariaInversion') / _op('maquinariaHorasVida');
     final c = <String, double>{
       'Mano de obra directa': prom('Producción') * e9,
-      'Mano de obra indirecta':
-          prom('Ventas') * _op('horasVentas') + prom('Diseño') * (ajustes.horasDiseno ?? _op('horasDiseno')),
+      'Mano de obra indirecta': prom('Ventas') * _op('horasVentas') + prom('Diseño') * (ajustes.horasDiseno ?? _op('horasDiseno')),
       'Materia prima': sum((p) => p.estructura + p.frentes),
       'Insumos': sum((p) => p.insumos),
       'Herrajes': sum((p) => p.herrajes),
@@ -410,14 +385,13 @@ class CadenaComercial {
   double administracion, reserva, contribucion, ajusteComercial;
   CadenaComercial({this.administracion = 0, this.reserva = 0, this.contribucion = 0, this.ajusteComercial = 0});
   bool get esCosto => administracion == 0 && reserva == 0 && contribucion == 0 && ajusteComercial == 0;
-  Map<String, dynamic> toJson() =>
-      {'administracion': administracion, 'reserva': reserva, 'contribucion': contribucion, 'ajusteComercial': ajusteComercial};
+  Map<String, dynamic> toJson() => {'administracion': administracion, 'reserva': reserva, 'contribucion': contribucion, 'ajusteComercial': ajusteComercial};
   factory CadenaComercial.fromJson(Map<String, dynamic>? j) => CadenaComercial(
-        administracion: (j?['administracion'] as num?)?.toDouble() ?? 0,
-        reserva: (j?['reserva'] as num?)?.toDouble() ?? 0,
-        contribucion: (j?['contribucion'] as num?)?.toDouble() ?? 0,
-        ajusteComercial: (j?['ajusteComercial'] as num?)?.toDouble() ?? 0,
-      );
+    administracion: (j?['administracion'] as num?)?.toDouble() ?? 0,
+    reserva: (j?['reserva'] as num?)?.toDouble() ?? 0,
+    contribucion: (j?['contribucion'] as num?)?.toDouble() ?? 0,
+    ajusteComercial: (j?['ajusteComercial'] as num?)?.toDouble() ?? 0,
+  );
 }
 
 /// Precio de venta a partir del costo.
@@ -428,14 +402,7 @@ class Precio {
   final double descuento;
   final double tasaIva;
   final List<double> pagos;
-  Precio({
-    required this.costo,
-    required this.cadena,
-    this.ventaDirecta = 0,
-    this.descuento = 0,
-    required this.tasaIva,
-    required this.pagos,
-  });
+  Precio({required this.costo, required this.cadena, this.ventaDirecta = 0, this.descuento = 0, required this.tasaIva, required this.pagos});
   double get administracion => costo * cadena.administracion;
   double get reserva => (costo + administracion) * cadena.reserva;
   double get costoProtegido => costo + administracion + reserva;

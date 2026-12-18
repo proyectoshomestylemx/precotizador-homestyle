@@ -16,12 +16,7 @@ ThemeData temaHomeStyle() {
     colorScheme: esquema,
     useMaterial3: true,
     scaffoldBackgroundColor: cFondo,
-    appBarTheme: const AppBarTheme(
-      backgroundColor: cCarbon,
-      foregroundColor: Colors.white,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-    ),
+    appBarTheme: const AppBarTheme(backgroundColor: cCarbon, foregroundColor: Colors.white, elevation: 0, scrolledUnderElevation: 0),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       filled: true,
@@ -48,9 +43,7 @@ ThemeData temaHomeStyle() {
         side: const BorderSide(color: cBorde),
       ),
     ),
-    switchTheme: SwitchThemeData(
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? cVerde : null),
-    ),
+    switchTheme: SwitchThemeData(trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? cVerde : null)),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: cLima,
@@ -117,15 +110,7 @@ class Paso extends StatelessWidget {
   final List<Widget> hijos;
   final Widget? accion;
   final List<(String, String)> pie;
-  const Paso({
-    super.key,
-    required this.numero,
-    required this.titulo,
-    this.subtitulo,
-    required this.hijos,
-    this.accion,
-    this.pie = const [],
-  });
+  const Paso({super.key, required this.numero, required this.titulo, this.subtitulo, required this.hijos, this.accion, this.pie = const []});
 
   @override
   Widget build(BuildContext context) {

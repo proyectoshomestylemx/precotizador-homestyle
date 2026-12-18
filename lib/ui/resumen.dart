@@ -28,7 +28,13 @@ class ResumenPanel extends StatelessWidget {
     final p = cot.proyecto;
     final pr = cot.precio;
     final nivel = paquetes(modelo).where((k) => k.id == p.paquete).map((k) => k.nombre).firstOrNull;
-    final avisos = {...cot.avisosMuros, ...cot.resultado.avisos, ...cot.desglose.notas, ...cot.extras.notas}.toList();
+    final avisos = {
+      ...cot.avisosMuros,
+      ...cot.resultado.avisos,
+      ...cot.desglose.notas,
+      ...cot.extras.notas,
+    }.where((a) => !p.rapido || !a.contains('relleno')).toList();
+    final estandares = p.rapido ? {for (final x in p.muros) ...x.estandares(modelo)}.toList() : <String>[];
     final pie = cot.piesLineales > 0 ? pr.subtotal / cot.piesLineales : null;
     const suave = TextStyle(color: Color(0xFFB9BDB0), fontSize: 13);
 
@@ -85,7 +91,7 @@ class ResumenPanel extends StatelessWidget {
             ),
             if (pie != null) Text('${dinero(pie)} por pie lineal · ${numero(cot.piesLineales)} ft', style: suave),
             const SizedBox(height: 14),
-            _rango(pr.subtotal),
+            _rango(pr.subtotal, p.rapido ? 0.10 : 0.05),
             const SizedBox(height: 14),
             _fila('Muebles', dinero(cot.precioMuebles)),
             _fila('Cubierta', dinero(cot.precioCubierta)),
@@ -118,11 +124,7 @@ class ResumenPanel extends StatelessWidget {
                             ),
                             child: Text(
                               '${numero(i * 100)} %',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: p.tasaIva == i ? cCarbon : Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
+                              style: TextStyle(fontSize: 12, color: p.tasaIva == i ? cCarbon : Colors.white, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ),
@@ -135,6 +137,24 @@ class ResumenPanel extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             _fila('Total', dinero(pr.total), fuerte: true, grande: true),
+            if (estandares.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: cCarbon2, borderRadius: BorderRadius.circular(14)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Estándares supuestos',
+                      style: TextStyle(color: cLima, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(estandares.join(' · '), style: const TextStyle(fontSize: 12.5, color: Color(0xFFDADDD2))),
+                  ],
+                ),
+              ),
+            ],
             if (avisos.isNotEmpty) ...[
               const SizedBox(height: 14),
               Container(
@@ -177,17 +197,14 @@ class ResumenPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Text(
-              'Se guarda solo en este equipo. La cotización definitiva requiere despiece y validación de planta.',
-              style: suave.copyWith(fontSize: 11.5),
-            ),
+            Text('Se guarda solo en este equipo. La cotización definitiva requiere despiece y validación de planta.', style: suave.copyWith(fontSize: 11.5)),
           ],
         ),
       ),
     );
   }
 
-  Widget _rango(double v) => Container(
+  Widget _rango(double v, double r) => Container(
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     decoration: BoxDecoration(
       color: cCarbon2,
@@ -197,13 +214,13 @@ class ResumenPanel extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Rango preliminar ±5 %', style: TextStyle(color: Color(0xFFB9BDB0), fontSize: 12)),
+        Text('Rango preliminar ±${(r * 100).round()} %', style: const TextStyle(color: Color(0xFFB9BDB0), fontSize: 12)),
         const SizedBox(height: 6),
         Row(
           children: [
-            Expanded(child: _punto(dinero(v * 0.95), '−5 %', CrossAxisAlignment.start)),
+            Expanded(child: _punto(dinero(v * (1 - r)), '−${(r * 100).round()} %', CrossAxisAlignment.start)),
             Expanded(child: _punto(dinero(v), 'Estimado', CrossAxisAlignment.center)),
-            Expanded(child: _punto(dinero(v * 1.05), '+5 %', CrossAxisAlignment.end)),
+            Expanded(child: _punto(dinero(v * (1 + r)), '+${(r * 100).round()} %', CrossAxisAlignment.end)),
           ],
         ),
         const SizedBox(height: 8),
@@ -303,20 +320,12 @@ class ComposicionPrecio extends StatelessWidget {
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: (e.value / max).clamp(0.0, 1.0),
-                    minHeight: 8,
-                    backgroundColor: const Color(0xFFE7E8E1),
-                    color: cLima,
-                  ),
+                  child: LinearProgressIndicator(value: (e.value / max).clamp(0.0, 1.0), minHeight: 8, backgroundColor: const Color(0xFFE7E8E1), color: cLima),
                 ),
               ],
             ),
           ),
-        const Text(
-          'Los conceptos de muebles incluyen su parte de la contribución comercial.',
-          style: TextStyle(fontSize: 12, color: cTextoSuave),
-        ),
+        const Text('Los conceptos de muebles incluyen su parte de la contribución comercial.', style: TextStyle(fontSize: 12, color: cTextoSuave)),
       ],
     );
   }
