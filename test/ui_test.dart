@@ -35,12 +35,18 @@ void main() {
         ..iluminacionM = 3;
       p.ajustesManuales['Gastos de viaje'] = 1500;
       final cot = Cotizacion.calcular(m, p);
-      expect(cot.extras.costoCubierta, greaterThan(0));
+      // La cubierta va a precio de lista (sin margen), aparte del costo.
+      expect(cot.precioCubierta, greaterThan(0));
+      expect(cot.extras.costoCubierta, 0);
       expect(cot.conceptos.where((c) => c.manual).length, 1);
       // Guardar y volver a leer conserva todo.
       final copia = Proyecto.fromJson(jsonDecode(jsonEncode(p.toJson())));
       expect(Cotizacion.calcular(m, copia).costo, closeTo(cot.costo, 0.001));
-      await t.pumpWidget(MaterialApp(home: ProyectoPage(repo: repo, proyecto: p)));
+      await t.pumpWidget(
+        MaterialApp(
+          home: ProyectoPage(repo: repo, proyecto: p),
+        ),
+      );
       await t.pump(const Duration(milliseconds: 100));
       expect(find.text('Prueba'), findsWidgets);
     });

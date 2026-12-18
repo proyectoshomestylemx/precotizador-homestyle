@@ -43,11 +43,18 @@ class _ResultadoViewState extends State<ResultadoView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Costo total del proyecto (margen 0 %)', style: tt.titleSmall),
-                Text(dinero(cot.costo), style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
+                Text('Precio de lista antes de IVA', style: tt.titleSmall),
+                Text(dinero(pr.subtotal), style: tt.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                // Las mismas tres cotizaciones que se entregan al cliente.
+                _fila('Muebles', dinero(cot.precioMuebles)),
+                if (cot.precioCubierta != 0) _fila('Cubierta (precio de lista)', dinero(cot.precioCubierta)),
+                if (cot.precioExtrasLista != 0) _fila('Extras (precio de lista)', dinero(cot.precioExtrasLista)),
+                if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
+                const SizedBox(height: 6),
                 Text(
                   [
+                    'Costo de muebles ${dinero(cot.costo)}',
                     if (cot.piesLineales > 0) '${numero(cot.piesLineales)} ft lineales',
                     if (cot.costoPorPie != null) '${dinero(cot.costoPorPie!)} por ft',
                     '${numero(r.horasProduccion)} h de producción',
@@ -113,13 +120,7 @@ class _ResultadoViewState extends State<ResultadoView> {
                         sufijo: '%',
                         vacioEnCero: false,
                       ),
-                      CampoNum(
-                        'Reserva',
-                        p.cadena.reserva * 100,
-                        (v) => _cad(() => p.cadena.reserva = v / 100),
-                        sufijo: '%',
-                        vacioEnCero: false,
-                      ),
+                      CampoNum('Reserva', p.cadena.reserva * 100, (v) => _cad(() => p.cadena.reserva = v / 100), sufijo: '%', vacioEnCero: false),
                     ]),
                     filaCampos([
                       CampoNum(
@@ -165,16 +166,15 @@ class _ResultadoViewState extends State<ResultadoView> {
                 if (pr.contribucion != 0) _fila('Contribución', dinero(pr.contribucion)),
                 if (pr.ajusteComercial != 0) _fila('Ajuste comercial', dinero(pr.ajusteComercial)),
                 if (!p.cadena.esCosto) _fila('Factor sobre costo', '× ${pr.factor.toStringAsFixed(3)}'),
-                if (pr.ventaDirecta != 0) _fila('Cubierta de proveedor (precio final)', dinero(pr.ventaDirecta)),
+                _fila('Precio de muebles', dinero(pr.precioCarpinteria), negrita: true),
+                if (cot.precioCubierta != 0) _fila('Cubierta (precio de lista, sin margen)', dinero(cot.precioCubierta)),
+                if (cot.precioExtrasLista != 0) _fila('Extras (precio de lista, sin margen)', dinero(cot.precioExtrasLista)),
                 if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
                 _fila('Subtotal', dinero(pr.subtotal), negrita: true),
                 _fila('IVA ${numero(p.tasaIva * 100)} %', dinero(pr.iva)),
                 _fila('Total', dinero(pr.total), negrita: true, grande: true),
                 const SizedBox(height: 6),
-                Text(
-                  'Banda orientativa ±5 %: ${dinero(pr.subtotal * 0.95)} a ${dinero(pr.subtotal * 1.05)} antes de IVA',
-                  style: tt.bodySmall,
-                ),
+                Text('Banda orientativa ±5 %: ${dinero(pr.subtotal * 0.95)} a ${dinero(pr.subtotal * 1.05)} antes de IVA', style: tt.bodySmall),
                 const Divider(),
                 for (var i = 0; i < pr.montosPagos.length; i++)
                   _fila(
@@ -212,6 +212,58 @@ class _ResultadoViewState extends State<ResultadoView> {
             ],
           ),
         ),
+        if (cot.extras.cubierta.isNotEmpty || cot.extras.lista.isNotEmpty)
+          Card(
+            child: ExpansionTile(
+              title: const Text('Cubierta y extras a precio de lista'),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              children: [
+                for (final x in [...cot.extras.cubierta.where((x) => x.lista), ...cot.extras.lista])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(x.provisional ? '${x.concepto} (precio provisional)' : x.concepto),
+                              Text(x.formula, style: tt.bodySmall),
+                            ],
+                          ),
+                        ),
+                        Text(dinero(x.importe)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Card(
+          child: ExpansionTile(
+            title: const Text('Por línea de acabado'),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [
+              for (final l in {for (final x in r.partidas) x.acabado}) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(l, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                for (final x in r.partidas.where((x) => x.acabado == l)) _fila('${numero(x.cant)} × ${x.codigo} · ${x.origen}', dinero(x.materiales)),
+                _fila(
+                  'Subtotal de materiales · ${numero(r.partidas.where((x) => x.acabado == l).fold(0.0, (a, x) => a + x.horas))} h',
+                  dinero(r.partidas.where((x) => x.acabado == l).fold(0.0, (a, x) => a + x.materiales)),
+                  negrita: true,
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text('Así arma el Excel la hoja COT: una línea por color y jaladera.', style: tt.bodySmall),
+            ],
+          ),
+        ),
         Card(
           child: ExpansionTile(
             title: Text('Módulos del catálogo (${r.partidas.length})'),
@@ -226,10 +278,7 @@ class _ResultadoViewState extends State<ResultadoView> {
                   ),
                 ),
                 for (final i in g.value)
-                  _fila(
-                    '${numero(r.partidas[i].cant)} × ${r.partidas[i].codigo}  ·  ${numero(r.partidas[i].horas)} h',
-                    dinero(r.partidas[i].materiales),
-                  ),
+                  _fila('${numero(r.partidas[i].cant)} × ${r.partidas[i].codigo}  ·  ${numero(r.partidas[i].horas)} h', dinero(r.partidas[i].materiales)),
               ],
               const SizedBox(height: 6),
               Text('Importes de materiales por módulo (estructura, frentes, insumos, herrajes, consumibles y merma).', style: tt.bodySmall),

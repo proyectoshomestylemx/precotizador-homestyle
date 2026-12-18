@@ -35,9 +35,7 @@ class _ModeloPageState extends State<ModeloPage> {
   @override
   Widget build(BuildContext context) {
     final m = widget.repo.modelo;
-    final precios = m.precios.values
-        .where((p) => _filtro.isEmpty || p.nombre.toLowerCase().contains(_filtro.toLowerCase()))
-        .toList();
+    final precios = m.precios.values.where((p) => _filtro.isEmpty || p.nombre.toLowerCase().contains(_filtro.toLowerCase())).toList();
     final op = m.op;
     return Scaffold(
       appBar: AppBar(title: const Text('Modelo de precios')),
@@ -50,41 +48,48 @@ class _ModeloPageState extends State<ModeloPage> {
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Modelo ${m.version}', style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text('Generado el ${m.fecha} desde ${m.fuente['archivo']} (${m.fuente['versionExcel']}).'),
-                    Text('Precios al ${m.fuente['preciosActualizados']} · Sueldos al ${m.fuente['sueldosActualizados']}.'),
-                    Text('${m.precios.length} precios · ${m.catalogo.length} piezas de catálogo · '
-                        '${m.lineas.length} líneas · ${m.ciudades.length} ciudades.'),
-                    const SizedBox(height: 12),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      FilledButton.icon(
-                          onPressed: _importar, icon: const Icon(Icons.upload_file), label: const Text('Importar modelo (.json)')),
-                      if (widget.repo.modeloImportado)
-                        OutlinedButton.icon(
-                          onPressed: () async {
-                            await widget.repo.restaurarModelo();
-                            setState(() {});
-                          },
-                          icon: const Icon(Icons.restore),
-                          label: const Text('Volver al modelo incluido'),
-                        ),
-                    ]),
-                    const SizedBox(height: 8),
-                    const Text(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Modelo ${m.version}', style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 4),
+                      Text('Generado el ${m.fecha} desde ${m.fuente['archivo']} (${m.fuente['versionExcel']}).'),
+                      Text('Precios al ${m.fuente['preciosActualizados']} · Sueldos al ${m.fuente['sueldosActualizados']}.'),
+                      Text(
+                        '${m.precios.length} precios · ${m.catalogo.length} piezas de catálogo · '
+                        '${m.lineas.length} líneas · ${m.ciudades.length} ciudades.',
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.icon(onPressed: _importar, icon: const Icon(Icons.upload_file), label: const Text('Importar modelo (.json)')),
+                          if (widget.repo.modeloImportado)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await widget.repo.restaurarModelo();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.restore),
+                              label: const Text('Volver al modelo incluido'),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
                         'Para actualizar precios: edita el Excel, corre herramientas/extraer_modelo.py y '
                         'importa aquí el modelo.json que genera.',
-                        style: TextStyle(fontSize: 12)),
-                  ]),
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Card(
                 child: ExpansionTile(
                   title: const Text('Reglas de operación'),
-                  children: [
-                    for (final e in op.entries) ListTile(dense: true, title: Text(e.key), trailing: Text(numero(e.value))),
-                  ],
+                  children: [for (final e in op.entries) ListTile(dense: true, title: Text(e.key), trailing: Text(numero(e.value)))],
                 ),
               ),
               Card(
@@ -93,10 +98,11 @@ class _ModeloPageState extends State<ModeloPage> {
                   children: [
                     for (final s in m.sueldos)
                       ListTile(
-                          dense: true,
-                          title: Text(s.nombre.isEmpty ? '-' : s.nombre),
-                          subtitle: Text(s.departamento),
-                          trailing: Text('${dinero(s.semanal)} / semana')),
+                        dense: true,
+                        title: Text(s.nombre.isEmpty ? '-' : s.nombre),
+                        subtitle: Text(s.departamento),
+                        trailing: Text('${dinero(s.semanal)} / semana'),
+                      ),
                   ],
                 ),
               ),

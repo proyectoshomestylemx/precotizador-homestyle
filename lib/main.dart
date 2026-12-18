@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'datos/repositorio.dart';
+import 'ui/estilo.dart';
 import 'ui/inicio.dart';
 
 Future<void> main() async {
@@ -20,16 +21,10 @@ class PrecotizadorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final esquema = ColorScheme.fromSeed(seedColor: colorMarca, secondary: colorAcento);
     return MaterialApp(
       title: 'Precotizador HomeStyle',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: esquema,
-        useMaterial3: true,
-        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder(), isDense: true),
-        cardTheme: const CardThemeData(margin: EdgeInsets.symmetric(vertical: 6)),
-      ),
+      theme: temaHomeStyle(),
       home: InicioPage(repo: repo),
     );
   }

@@ -23,11 +23,9 @@ class AcabadoEditor extends StatelessWidget {
     final jalModelos = acabado.jaladera == 'Integrada'
         ? modelo.jaladerasIntegradas
         : acabado.jaladera == 'HandyHome'
-            ? modelo.jaladerasHandyHome
-            : <String>[];
-    final jalModelo = jalModelos.contains(acabado.modeloJaladera)
-        ? acabado.modeloJaladera
-        : (jalModelos.isEmpty ? '' : jalModelos.first);
+        ? modelo.jaladerasHandyHome
+        : <String>[];
+    final jalModelo = jalModelos.contains(acabado.modeloJaladera) ? acabado.modeloJaladera : (jalModelos.isEmpty ? '' : jalModelos.first);
     final precioJal = modelo.precios['Jaladera ${acabado.jaladera} $jalModelo'];
 
     void cambiar({String? l, String? mk, String? c, String? j, String? jm}) {
@@ -35,13 +33,7 @@ class AcabadoEditor extends StatelessWidget {
       final nms = nl.marcas.where((m) => m.colores.isNotEmpty).toList();
       final nm = nms.firstWhere((m) => m.nombre == (mk ?? marca.nombre), orElse: () => nms.first);
       final nc = nm.colores.contains(c ?? color) ? (c ?? color) : nm.colores.first;
-      onChanged(Acabado(
-        linea: nl.nombre,
-        marca: nm.nombre,
-        color: nc,
-        jaladera: j ?? acabado.jaladera,
-        modeloJaladera: jm ?? (j != null ? '' : jalModelo),
-      ));
+      onChanged(Acabado(linea: nl.nombre, marca: nm.nombre, color: nc, jaladera: j ?? acabado.jaladera, modeloJaladera: jm ?? (j != null ? '' : jalModelo)));
     }
 
     // Normaliza valores si el modelo cambió.
@@ -49,41 +41,39 @@ class AcabadoEditor extends StatelessWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) => cambiar());
     }
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _fila([
-        _drop('Línea', linea.nombre, lineas.map((e) => e.nombre).toList(), (v) => cambiar(l: v)),
-        _drop('Marca', marca.nombre, marcas.map((e) => e.nombre).toList(), (v) => cambiar(mk: v)),
-      ]),
-      const SizedBox(height: 10),
-      _drop('Color', color, colores, (v) => cambiar(c: v)),
-      if (sinPrecio)
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text('Este color no tiene precio en la lista; sus frentes saldrán en \$0.',
-              style: TextStyle(color: Colors.red, fontSize: 12)),
-        ),
-      const SizedBox(height: 10),
-      _fila([
-        _drop('Jaladera', acabado.jaladera, jalTipos, (v) => cambiar(j: v)),
-        if (jalModelos.isNotEmpty) _drop('Modelo de jaladera', jalModelo, jalModelos, (v) => cambiar(jm: v)),
-      ]),
-      if (acabado.jaladera != 'Ninguna' && precioJal == null)
-        const Padding(
-          padding: EdgeInsets.only(top: 4),
-          child: Text('Esta jaladera no tiene precio en la lista (el Excel también la deja en \$0).',
-              style: TextStyle(color: Colors.orange, fontSize: 12)),
-        ),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _fila([
+          _drop('Línea', linea.nombre, lineas.map((e) => e.nombre).toList(), (v) => cambiar(l: v)),
+          _drop('Marca', marca.nombre, marcas.map((e) => e.nombre).toList(), (v) => cambiar(mk: v)),
+        ]),
+        const SizedBox(height: 10),
+        _drop('Color', color, colores, (v) => cambiar(c: v)),
+        if (sinPrecio)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('Este color no tiene precio en la lista; sus frentes saldrán en \$0.', style: TextStyle(color: Colors.red, fontSize: 12)),
+          ),
+        const SizedBox(height: 10),
+        _fila([
+          _drop('Jaladera', acabado.jaladera, jalTipos, (v) => cambiar(j: v)),
+          if (jalModelos.isNotEmpty) _drop('Modelo de jaladera', jalModelo, jalModelos, (v) => cambiar(jm: v)),
+        ]),
+        if (acabado.jaladera != 'Ninguna' && precioJal == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('Esta jaladera no tiene precio en la lista (el Excel también la deja en \$0).', style: TextStyle(color: Colors.orange, fontSize: 12)),
+          ),
+      ],
+    );
   }
 
   Widget _fila(List<Widget> hijos) => Row(
-        children: [
-          for (var i = 0; i < hijos.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(child: hijos[i]),
-          ]
-        ],
-      );
+    children: [
+      for (var i = 0; i < hijos.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: hijos[i])],
+    ],
+  );
 }
 
 Widget _drop(String label, String value, List<String> items, ValueChanged<String> onChanged) {
@@ -93,7 +83,13 @@ Widget _drop(String label, String value, List<String> items, ValueChanged<String
     initialValue: unicos.contains(value) ? value : null,
     isExpanded: true,
     decoration: InputDecoration(labelText: label),
-    items: [for (final i in unicos) DropdownMenuItem(value: i, child: Text(i, overflow: TextOverflow.ellipsis))],
+    items: [
+      for (final i in unicos)
+        DropdownMenuItem(
+          value: i,
+          child: Text(i, overflow: TextOverflow.ellipsis),
+        ),
+    ],
     onChanged: (v) {
       if (v != null) onChanged(v);
     },
@@ -108,7 +104,11 @@ Widget desplegable<T>(String label, T value, Map<T, String> items, ValueChanged<
     isExpanded: true,
     decoration: InputDecoration(labelText: label),
     items: [
-      for (final e in items.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))
+      for (final e in items.entries)
+        DropdownMenuItem(
+          value: e.key,
+          child: Text(e.value, overflow: TextOverflow.ellipsis),
+        ),
     ],
     onChanged: (v) {
       if (v != null) onChanged(v);
