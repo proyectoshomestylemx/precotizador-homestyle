@@ -293,7 +293,16 @@ class _TramoEditorState extends State<_TramoEditor> {
       appBar: AppBar(
         title: Text(t.tipo.titulo),
         leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, t), child: const Text('Guardar'))],
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: FilledButton(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10)),
+              onPressed: () => Navigator.pop(context, t),
+              child: const Text('Guardar'),
+            ),
+          ),
+        ],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: campos),
     );
