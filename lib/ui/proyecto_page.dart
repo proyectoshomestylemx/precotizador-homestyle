@@ -11,6 +11,7 @@ import '../motor/calculo.dart';
 import 'estilo.dart';
 import 'resumen.dart';
 import 'formato.dart';
+import 'instructivo_page.dart';
 import 'pdf.dart';
 import 'resultado.dart';
 import 'tramo_dialog.dart';
@@ -55,6 +56,26 @@ class _ProyectoPageState extends State<ProyectoPage> {
     if (t != null) _cambio(() => p.tramos.add(t));
   }
 
+  /// Lo que lleva puertas o cajones; a ménsulas, repisas, paneles y vistas no les toca el cierre.
+  static bool _llevaCierre(Tramo t) => t.tipo != TipoTramo.panel && t.tipo != TipoTramo.repisa && t.tipo != TipoTramo.complemento;
+
+  /// Ménsulas o repisas que no van en un muro capturado.
+  Future<void> _agregarRepisa() async {
+    final n = p.tramos.where((t) => t.tipo == TipoTramo.repisa).length + 1;
+    final base = Tramo(
+      tipo: TipoTramo.repisa,
+      nombre: 'Ménsulas o repisas${n == 1 ? '' : ' $n'}',
+      clave: claveMensula,
+      largoPulg: 36,
+      fondo: 12,
+      espesorMensula: 3,
+      cant: 2,
+      soportes: true,
+    );
+    final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
+    if (t != null) _cambio(() => p.tramos.add(t));
+  }
+
   /// Cajas a medida para clósets, alacenas y muebles (piezas especiales con medidas típicas).
   static final _cajas = <(String, IconData, Tramo Function())>[
     (
@@ -88,7 +109,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
   Future<void> _agregarCaja((String, IconData, Tramo Function()) c) async {
     final n = p.tramos.where((t) => t.nombre.startsWith(c.$1)).length + 1;
     final base = c.$3()..nombre = n == 1 ? c.$1 : '${c.$1} $n';
-    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos) t.cierre];
+    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
     if (cierres.isNotEmpty) base.cierre = cierres.first;
     final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
     if (t != null) _cambio(() => p.tramos.add(t));
@@ -180,7 +201,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
       },
     );
     final resumen = panel();
-    final barra = barraHomeStyle(context, atras: true);
+    final barra = barraHomeStyle(context, atras: true, acciones: const [BotonInstructivo(), SizedBox(width: 8)]);
     final captura = _captura(cot, ancho);
 
     if (ancho >= 1100) {
@@ -266,7 +287,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final angosto = ancho < 700;
     final superiores = [for (final x in p.muros) x.acabadoSuperior, for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) t.acabado];
     final acabadoSup = superiores.whereType<Acabado>().firstOrNull;
-    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where((t) => t.tipo != TipoTramo.panel)) t.cierre];
+    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
     final cierre = cierres.isEmpty ? 'Estándar' : cierres.first;
     final cierreMixto = cierres.toSet().length > 1;
     final modulos = r.partidas.fold(0.0, (a, x) => a + x.cant);
@@ -442,10 +463,10 @@ class _ProyectoPageState extends State<ProyectoPage> {
           key: _llaves[1],
           numero: '02',
           titulo: 'Espacio y muebles',
-          subtitulo: 'Captura cada muro con su medida total y marca qué hay en cada punta. La app resta esquinas, torres y huecos.',
+          subtitulo: 'Captura cada muro con su medida total en pulgadas y marca qué hay en cada punta. La app resta esquinas, torres y huecos.',
           pie: [
-            ('Pies lineales', '${numero(cot.piesLineales)} ft'),
-            ('Inferiores', '${numero(p.piesInferiores(m))} ft'),
+            ('Largo de gabinetes', pulgadas(cot.piesLineales * 12)),
+            ('Inferiores', pulgadas(p.piesInferiores(m) * 12)),
             ('Muros', '${p.muros.length}'),
             ('Módulos', numero(modulos)),
           ],
@@ -504,6 +525,13 @@ class _ProyectoPageState extends State<ProyectoPage> {
                   side: const BorderSide(color: Color(0xFFC9DE8F)),
                   onPressed: () => _agregar(TipoTramo.isla),
                 ),
+                ActionChip(
+                  avatar: Icon(_icono(TipoTramo.repisa), size: 18, color: cVerde),
+                  label: const Text('Ménsulas o repisas'),
+                  backgroundColor: cLimaSuave,
+                  side: const BorderSide(color: Color(0xFFC9DE8F)),
+                  onPressed: _agregarRepisa,
+                ),
                 for (final c in _cajas)
                   ActionChip(
                     avatar: Icon(c.$2, size: 18, color: cVerde),
@@ -513,7 +541,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                     onPressed: () => _agregarCaja(c),
                   ),
                 if (!p.rapido)
-                  for (final t in TipoTramo.values.where((t) => t != TipoTramo.isla))
+                  for (final t in TipoTramo.values.where((t) => t != TipoTramo.isla && t != TipoTramo.repisa))
                     ActionChip(
                       avatar: Icon(_icono(t), size: 18, color: cVerde),
                       label: Text(t.titulo),
@@ -558,7 +586,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                   for (final x in p.muros) {
                     x.cierre = v;
                   }
-                  for (final t in p.tramos.where((t) => t.tipo != TipoTramo.panel)) {
+                  for (final t in p.tramos.where(_llevaCierre)) {
                     t.cierre = v;
                   }
                 }),
@@ -684,7 +712,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(x.nombre, style: Theme.of(context).textTheme.titleMedium),
-                        Text('${piesPulgadas(x.largo)} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
+                        Text('${pulgadas(x.largo)} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
                       ],
                     ),
                   ),
@@ -722,15 +750,19 @@ class _ProyectoPageState extends State<ProyectoPage> {
       case TipoTramo.inferior:
       case TipoTramo.isla:
         detalle =
-            '${piesPulgadas(t.largoPulg)} · fondo ${numero(t.fondo)}"'
+            '${pulgadas(t.largoPulg)} · fondo ${numero(t.fondo)}"'
             '${t.tarja > 0 ? ' · tarja ${t.tarja}"' : ''}${t.cajoneras > 0 ? ' · ${t.cajoneras} cajonera(s)' : ''}';
       case TipoTramo.superior:
-        detalle = '${piesPulgadas(t.largoPulg)} · alto ${numero(t.alto)}" · fondo ${numero(t.fondo)}"';
+        detalle = '${pulgadas(t.largoPulg)} · alto ${numero(t.alto)}" · fondo ${numero(t.fondo)}"';
       case TipoTramo.torre:
       case TipoTramo.pieza:
         detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.codigo ?? '?'}';
       case TipoTramo.panel:
         detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.codigo ?? '?'} ${numero(t.largoPulg)}" × ${numero(t.alto)}"';
+      case TipoTramo.repisa:
+        detalle =
+            textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula) +
+            (t.soportes && !t.esMensula ? ' · con soportes L' : '');
       case TipoTramo.especial:
         detalle =
             '${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}" × ${numero(t.fondo)}" · '
@@ -771,6 +803,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     TipoTramo.pieza => Icons.widgets_outlined,
     TipoTramo.especial => Icons.architecture_outlined,
     TipoTramo.complemento => Icons.straighten_outlined,
+    TipoTramo.repisa => Icons.shelves,
   };
 }
 

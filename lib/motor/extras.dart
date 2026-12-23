@@ -189,7 +189,8 @@ class MotorExtras {
 
   /// [piesInferiores]: pies de inferiores + isla (para el zoclo).
   /// [precioHoja] y [pie2Hoja]: hoja del color del proyecto (ménsulas y repisas).
-  ResultadoExtras calcular(Extras e, Cubierta c, {required double piesInferiores, required double precioHoja, required double pie2Hoja}) {
+  /// [soportesL]: soportes de las repisas capturadas en muros o sueltas.
+  ResultadoExtras calcular(Extras e, Cubierta c, {required double piesInferiores, required double precioHoja, required double pie2Hoja, double soportesL = 0}) {
     final partidas = <PartidaExtra>[];
     final notas = <String>[];
 
@@ -262,6 +263,10 @@ class MotorExtras {
           '${_f(area)} ft² ÷ ${_f(hojaFt)} × \$${_f(precioHoja)} × ${_f(m.extra('$cfg.factorMaterial', 1))} + $hTxt',
         ),
       );
+    }
+    if (soportesL > 0) {
+      final t = m.extra('repisa.soporteL');
+      partidas.add(PartidaExtra('soportesL', 'Soportes L de repisas', soportesL, 'pz', t, soportesL * t, '${_f(soportesL)} pz × \$${_f(t)}'));
     }
     if (e.barrotes > 0) {
       final t = m.precio('Barrote de 2x4x10');

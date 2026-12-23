@@ -8,10 +8,5 @@ String numero(double v) => _num.format(v);
 String porcentaje(double v) => '${_num.format(v * 100)} %';
 String fecha(DateTime d) => DateFormat('dd/MM/yyyy').format(d);
 
-/// "10 ft 6 in" a partir de pulgadas.
-String piesPulgadas(double pulg) {
-  final ft = (pulg / 12).floor();
-  final inch = pulg - ft * 12;
-  if (inch.abs() < 0.01) return '$ft ft';
-  return '$ft ft ${_num.format(inch)} in';
-}
+/// Las medidas siempre van en pulgadas: 126″.
+String pulgadas(double pulg) => '${_num.format(pulg)}″';

@@ -4,6 +4,7 @@ import '../datos/proyecto.dart';
 import '../datos/repositorio.dart';
 import 'estilo.dart';
 import 'formato.dart';
+import 'instructivo_page.dart';
 import 'modelo_page.dart';
 import 'proyecto_page.dart';
 
@@ -34,6 +35,7 @@ class _InicioPageState extends State<InicioPage> {
       appBar: barraHomeStyle(
         context,
         acciones: [
+          const BotonInstructivo(),
           IconButton(
             tooltip: 'Precios y modelo',
             icon: const Icon(Icons.inventory_2_outlined),
@@ -72,7 +74,9 @@ class _InicioPageState extends State<InicioPage> {
                 'precios al ${m.fuente['preciosActualizados'] ?? '-'}',
                 style: const TextStyle(color: cTextoSuave, fontSize: 12.5),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
+              const TarjetaInstructivo(),
+              const SizedBox(height: 4),
               if (lista.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(32),
@@ -86,46 +90,133 @@ class _InicioPageState extends State<InicioPage> {
     );
   }
 
+  Future<void> _duplicar(Proyecto p) async {
+    final copia = p.duplicado();
+    await repo.guardar(copia);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Se creó "${copia.nombre}". La original no cambia.'),
+          persist: false,
+          action: SnackBarAction(label: 'Abrir copia', onPressed: () => _abrir(copia)),
+        ),
+      );
+  }
+
+  Future<void> _eliminar(Proyecto p) async {
+    final nombre = p.nombre.isEmpty ? 'Sin nombre' : p.nombre;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar esta cotización?'),
+        content: Text('$nombre${p.cliente.isEmpty ? '' : ' · ${p.cliente}'}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: cRojo, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await repo.borrar(p.id);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Se eliminó "$nombre".'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () async {
+              await repo.guardar(p);
+              if (mounted) setState(() {});
+            },
+          ),
+        ),
+      );
+  }
+
   Widget _tarjeta(Proyecto p) {
     final c = Cotizacion.calcular(repo.modelo, p);
+    final angosto = MediaQuery.of(context).size.width < 600;
+    final datos = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          p.nombre.isEmpty ? 'Sin nombre' : p.nombre,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: cCarbon),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          [if (p.cliente.isNotEmpty) p.cliente, p.producto, fecha(p.fecha), if (c.piesLineales > 0) '${pulgadas(c.piesLineales * 12)} lineales'].join(' · '),
+          style: const TextStyle(color: cTextoSuave, fontSize: 13),
+        ),
+      ],
+    );
+    final precio = Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          dinero(c.precio.subtotal),
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: cCarbon),
+        ),
+        const Text('antes de IVA', style: TextStyle(fontSize: 11, color: cTextoSuave)),
+      ],
+    );
+    final botones = Wrap(
+      children: [
+        TextButton.icon(onPressed: () => _duplicar(p), icon: const Icon(Icons.copy_outlined, size: 18), label: const Text('Duplicar')),
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: cRojo),
+          onPressed: () => _eliminar(p),
+          icon: const Icon(Icons.delete_outline, size: 18),
+          label: const Text('Eliminar'),
+        ),
+      ],
+    );
     return Card(
       color: Colors.white,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-        title: Text(p.nombre.isEmpty ? 'Sin nombre' : p.nombre, style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(
-          '${p.cliente.isEmpty ? '' : '${p.cliente} · '}${p.producto} · ${fecha(p.fecha)} · '
-          '${numero(c.piesLineales)} ft',
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              dinero(c.precio.subtotal),
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: cCarbon),
-            ),
-            const Text('antes de IVA', style: TextStyle(fontSize: 11, color: cTextoSuave)),
-          ],
-        ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: () => _abrir(p),
-        onLongPress: () async {
-          final ok = await showDialog<bool>(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: const Text('¿Borrar cotización?'),
-              content: Text(p.nombre.isEmpty ? 'Sin nombre' : p.nombre),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-                FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Borrar')),
-              ],
-            ),
-          );
-          if (ok == true) {
-            await repo.borrar(p.id);
-            setState(() {});
-          }
-        },
+        child: angosto
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: datos),
+                        const SizedBox(width: 10),
+                        precio,
+                      ],
+                    ),
+                    Align(alignment: Alignment.centerRight, child: botones),
+                  ],
+                ),
+              )
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 8, 12),
+                child: Row(
+                  children: [
+                    Expanded(child: datos),
+                    const SizedBox(width: 12),
+                    precio,
+                    const SizedBox(width: 12),
+                    botones,
+                  ],
+                ),
+              ),
       ),
     );
   }

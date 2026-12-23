@@ -139,7 +139,7 @@ class ExtrasEditor extends StatelessWidget {
                         final ft = ts.fold(0.0, (a, t) => a + t.largo);
                         return ts.isEmpty
                             ? 'Captura los muros o la isla y la cubierta se mide sola.'
-                            : '${ft.toStringAsFixed(1)} ft: ${ts.map((t) => '${t.nombre} ${(t.largo * 12).toStringAsFixed(0)}″').join(' · ')}';
+                            : '${(ft * 12).toStringAsFixed(0)}″ en total: ${ts.map((t) => '${t.nombre} ${(t.largo * 12).toStringAsFixed(0)}″').join(' · ')}';
                       }()
                     : 'Apagado: captura cada tramo de cubierta a mano.',
               ),
@@ -174,7 +174,7 @@ class ExtrasEditor extends StatelessWidget {
             ),
             Text(
               _modoCub(c.tipo) == 'listaFtl'
-                  ? 'Se cobra por pie lineal de frente a precio de lista (solo cuenta el largo). La barra va en su propio tramo.'
+                  ? 'Captura en pulgadas; solo cuenta el largo de frente. La app lo cobra a precio de lista. La barra va en su propio tramo.'
                   : 'Medidas en pulgadas. Fondo normal 25.5". Nariz = largo del canto visto. En isla captura su fondo real.',
               style: tt.bodySmall,
             ),
@@ -293,6 +293,8 @@ class ExtrasEditor extends StatelessWidget {
               ]),
             ],
           ),
+          // Repisas y ménsulas capturadas en versiones anteriores: se conservan con su cálculo original.
+          // Las nuevas se capturan en Espacio, dentro del muro o sueltas.
           for (var i = 0; i < e.complementos.length; i++)
             Row(
               children: [
@@ -310,14 +312,6 @@ class ExtrasEditor extends StatelessWidget {
                 IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => e.complementos.removeAt(i))),
               ],
             ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              icon: const Icon(Icons.add),
-              label: const Text('Agregar repisa o ménsula'),
-              onPressed: () => onCambio(() => e.complementos.add(Complemento())),
-            ),
-          ),
         ],
       ],
     );

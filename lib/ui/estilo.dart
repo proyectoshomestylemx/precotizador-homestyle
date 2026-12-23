@@ -9,6 +9,7 @@ const cVerde = Color(0xFF4F7008);
 const cLimaSuave = Color(0xFFEEF5D9);
 const cBorde = Color(0xFFE1E3DA);
 const cTextoSuave = Color(0xFF63665D);
+const cRojo = Color(0xFFB3261E);
 
 ThemeData temaHomeStyle() {
   final esquema = ColorScheme.fromSeed(seedColor: cVerde, primary: cVerde, secondary: cLima, surface: Colors.white);

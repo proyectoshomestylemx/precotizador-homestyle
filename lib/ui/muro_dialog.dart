@@ -5,8 +5,10 @@ import '../motor/calculo.dart';
 import '../motor/muros.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
+import 'estilo.dart';
 import 'extras_editor.dart';
 import 'formato.dart';
+import 'repisas.dart';
 
 const _colores = {
   'inferior': Color(0xFFF4B99A),
@@ -14,6 +16,7 @@ const _colores = {
   'esquinero': Color(0xFFA9D8EE),
   'torre': Color(0xFFBFE3B0),
   'hueco': Color(0xFFE9ECEF),
+  'repisa': Color(0xFFF6DC8A),
 };
 
 /// Cinta del muro: un renglón por altura, cada tramo de su color y ancho real.
@@ -210,7 +213,6 @@ class _MuroEditorState extends State<_MuroEditor> {
         tarjas[n] = n == 36 ? 'Tarja de 36″ (estándar)' : 'Tarja de $n″';
       }
     }
-    final ft = (x.largo / 12).floor();
     final previa = desp.desglosar(x.tramos(m), widget.acabado);
     Widget zona(String t, [String? ayuda]) => Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 6),
@@ -229,16 +231,7 @@ class _MuroEditorState extends State<_MuroEditor> {
         onChanged: (v) => x.nombre = v,
       ),
       zona('Medida total, de pared a pared'),
-      filaCampos([
-        CampoNum(
-          'Pies',
-          x.largo > 0 ? ft.toDouble() : 0,
-          (v) => _c(() => x.largo = v * 12 + (x.largo - ((x.largo / 12).floor()) * 12)),
-          key: const ValueKey('mp'),
-        ),
-        CampoNum('+ pulgadas', x.largo > 0 ? x.largo - ft * 12 : 0, (v) => _c(() => x.largo = ((x.largo / 12).floor()) * 12 + v), key: const ValueKey('mi')),
-      ]),
-      Text('= ${numero(x.largo)}″ (${numero(x.largo / 12)} ft)', style: tt.bodySmall),
+      CampoNum('Largo total', x.largo, (v) => _c(() => x.largo = v), sufijo: 'pulgadas', key: const ValueKey('mi')),
       const SizedBox(height: 12),
       CintaMuro(modelo: m, muro: x),
       for (final a in x.avisos(m)) Text('• $a', style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -328,6 +321,23 @@ class _MuroEditorState extends State<_MuroEditor> {
         ]),
         CampoNum('Espacio sin superiores (campana, ventana)', x.sinSuperior, (v) => _c(() => x.sinSuperior = v), sufijo: 'in'),
       ],
+      zona('Ménsulas y repisas', 'Márcalas si una parte de este muro lleva ménsulas o repisas en lugar de gabinetes.'),
+      for (final (i, r) in x.repisas.indexed)
+        TarjetaRepisa(key: ObjectKey(r), modelo: m, repisa: r, acabadoProyecto: widget.acabado, onCambio: _c, onBorrar: () => _c(() => x.repisas.removeAt(i))),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final (tipo, texto, icono) in const [('mensula', 'Agregar ménsulas', Icons.horizontal_rule), ('repisa', 'Agregar repisas', Icons.shelves)])
+            ActionChip(
+              avatar: Icon(icono, size: 18, color: cVerde),
+              label: Text(texto),
+              backgroundColor: cLimaSuave,
+              side: const BorderSide(color: Color(0xFFC9DE8F)),
+              onPressed: () => _c(() => x.repisas.add(RepisaMuro(tipo: tipo, fondo: x.fondoSuperior == 24 ? 12 : x.fondoSuperior))),
+            ),
+        ],
+      ),
       if (!rapido) ...[
         zona('Cierre y complementos'),
         desplegable<String>('Cierre', x.cierre, {'Estándar': 'Sencillo (estándar)', 'Lento': 'Lento', 'Ninguno': 'Ninguno'}, (v) => _c(() => x.cierre = v)),
@@ -367,11 +377,14 @@ class _MuroEditorState extends State<_MuroEditor> {
         Text(x.estandares(m).isEmpty ? 'Ninguno todavía.' : x.estandares(m).join(' · '))
       else
         Text(
-          previa.gabinetes.isEmpty
+          previa.gabinetes.isEmpty && previa.paneles.isEmpty
               ? 'Ninguno todavía.'
               : [
                   ...previa.gabinetes.map((g) => '${numero(g.cant)} × ${(g.pieza ?? m.porClave[g.clave])?.codigo ?? '?'}'),
-                  ...previa.paneles.map((c) => '${numero(c.cant)} × costado ${numero(c.ancho)}″ × ${numero(c.alto)}″'),
+                  ...previa.paneles
+                      .where((c) => !c.origen.contains('· ménsulas') && !c.origen.contains('· repisas'))
+                      .map((c) => '${numero(c.cant)} × costado ${numero(c.ancho)}″ × ${numero(c.alto)}″'),
+                  ...x.repisas.where((r) => r.cant > 0).map((r) => r.texto),
                   ...previa.complementos.map((c) => '${numero(c.cant)} × ${m.porClave[c.clave]?.descripcion ?? '?'}'),
                 ].join(' · '),
         ),

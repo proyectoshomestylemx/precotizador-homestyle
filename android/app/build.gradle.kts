@@ -15,8 +15,10 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "mx.homestyle.precotizador_hs"
+        // Hasta la 1.0.11 era mx.homestyle.precotizador_hs y cada APK salía con otra firma, así que
+        // Android no dejaba actualizar. Con otro id la app nueva se instala junto a la anterior y
+        // las cotizaciones de esa no se pierden. No volver a cambiarlo.
+        applicationId = "mx.homestyle.precotizador"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -31,8 +33,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Aquí sale con la firma de pruebas, que cambia en cada compilación. Antes de repartir
+            // el APK hay que firmarlo con la llave fija: herramientas/firmar_apk.py.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

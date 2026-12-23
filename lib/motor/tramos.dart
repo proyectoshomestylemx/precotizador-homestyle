@@ -10,7 +10,11 @@ import '../modelo/modelo.dart';
 import 'calculo.dart';
 import 'especial.dart';
 
-enum TipoTramo { inferior, superior, isla, torre, panel, pieza, especial, complemento }
+enum TipoTramo { inferior, superior, isla, torre, panel, pieza, especial, complemento, repisa }
+
+/// Claves del Excel para lo que va sobre la pared.
+const int claveMensula = 317; // ME: repisa flotante gruesa, hueca, forrada por todos lados
+const int claveRepisa = 310; // PA2C: tablero de ¾″ con dos caras
 
 extension TipoTramoTexto on TipoTramo {
   String get titulo => switch (this) {
@@ -18,10 +22,11 @@ extension TipoTramoTexto on TipoTramo {
     TipoTramo.superior => 'Muebles superiores',
     TipoTramo.isla => 'Isla o barra',
     TipoTramo.torre => 'Torre / alacena',
-    TipoTramo.panel => 'Panel, costado o ménsula',
+    TipoTramo.panel => 'Panel o costado',
     TipoTramo.pieza => 'Pieza del catálogo',
     TipoTramo.especial => 'Pieza especial (medidas libres)',
     TipoTramo.complemento => 'Zoclo, ajuste o vista',
+    TipoTramo.repisa => 'Ménsula o repisa',
   };
 }
 
@@ -39,6 +44,7 @@ class Tramo {
   int clave; // torre / panel / pieza
   double cant;
   double espesorMensula;
+  bool soportes; // repisa: con soportes L a la vista
   String cierre;
   String frente;
   bool interiorColor;
@@ -70,6 +76,7 @@ class Tramo {
     this.clave = 0,
     this.cant = 1,
     this.espesorMensula = 2,
+    this.soportes = false,
     this.cierre = 'Estándar',
     this.frente = 'Estándar',
     this.interiorColor = false,
@@ -95,6 +102,7 @@ class Tramo {
   }
 
   double get largoPies => largoPulg / 12;
+  bool get esMensula => tipo == TipoTramo.repisa && clave == claveMensula;
 
   Map<String, dynamic> toJson() => {
     'tipo': tipo.name,
@@ -110,6 +118,7 @@ class Tramo {
     'clave': clave,
     'cant': cant,
     'espesorMensula': espesorMensula,
+    'soportes': soportes,
     'cierre': cierre,
     'frente': frente,
     'interiorColor': interiorColor,
@@ -139,6 +148,7 @@ class Tramo {
     clave: (j['clave'] as num?)?.toInt() ?? 0,
     cant: (j['cant'] as num?)?.toDouble() ?? 1,
     espesorMensula: (j['espesorMensula'] as num?)?.toDouble() ?? 2,
+    soportes: j['soportes'] ?? false,
     cierre: j['cierre'] ?? 'Estándar',
     frente: j['frente'] ?? 'Estándar',
     interiorColor: j['interiorColor'] ?? false,
@@ -160,6 +170,9 @@ class Desglose {
   final List<LineaPanel> paneles = [];
   final List<LineaComplemento> complementos = [];
   final List<String> notas = [];
+
+  /// Soportes L de las repisas (piezas).
+  double soportesL = 0;
 }
 
 /// Convierte tramos en piezas del catálogo.
@@ -383,6 +396,22 @@ class Despiece {
           if (t.clave > 0 && t.largoPulg > 0 && t.alto > 0) {
             d.complementos.add(LineaComplemento(clave: t.clave, cant: t.cant, ancho: t.largoPulg, alto: t.alto, acabado: ac, origen: origen));
           }
+        case TipoTramo.repisa:
+          // Largo × fondo; la ménsula además cobra el grosor (dos caras, dos lados y el frente).
+          if (m.porClave[t.clave] == null || t.largoPulg <= 0 || t.fondo <= 0 || t.cant <= 0) break;
+          d.paneles.add(
+            LineaPanel(
+              clave: t.clave,
+              cant: t.cant,
+              ancho: t.largoPulg,
+              alto: t.fondo,
+              espesorMensula: t.esMensula ? t.espesorMensula : 0,
+              acabado: ac,
+              origen: origen,
+            ),
+          );
+          if (t.soportes && !t.esMensula) d.soportesL += soportesPorRepisa(m, t.largoPulg) * t.cant;
+          if (t.largoPulg > 96) d.notas.add('$origen: mide más de 96" (una hoja); conviene partirla en dos.');
         case TipoTramo.panel:
           final p = m.porClave[t.clave];
           if (p != null) {
@@ -395,6 +424,9 @@ class Despiece {
     return d;
   }
 }
+
+/// Soportes L por repisa: 2 hasta 30″ de largo y 3 si es más larga (regla del precotizador anterior).
+int soportesPorRepisa(Modelo m, double largo) => largo > m.extra('repisa.anchoTresSoportes', 30) ? 3 : 2;
 
 /// Pieza especial a partir de lo que se captura: puertas, cajones y entrepaños.
 Pieza especialDe(Tramo t, Acabado ac) {

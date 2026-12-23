@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
 import '../motor/extras.dart';
@@ -96,6 +98,15 @@ class Proyecto {
   }
 
   bool get rapido => modo == 'rapido';
+
+  /// Copia independiente para hacer una cotización parecida: nuevo folio, fecha de hoy y "(copia)" en el nombre.
+  Proyecto duplicado() {
+    final c = Proyecto.fromJson(jsonDecode(jsonEncode(toJson())));
+    return c
+      ..id = DateTime.now().microsecondsSinceEpoch.toString()
+      ..fecha = DateTime.now()
+      ..nombre = '${nombre.isEmpty ? 'Sin nombre' : nombre} (copia)';
+  }
 
   /// Tramos de cubierta: los capturados, o los que salen de los muros y la isla.
   List<TramoCubierta> tramosCubierta(Modelo m) {
@@ -229,7 +240,8 @@ class Cotizacion {
     final linea = m.linea(p.acabado.linea);
     final hoja = linea == null ? null : m.precios['${linea.tipoPrecio} ${p.acabado.color}'];
     final cub = p.cubierta.automatica ? (Cubierta.fromJson(p.cubierta.toJson())..tramos = p.tramosCubierta(m)) : p.cubierta;
-    final ex = MotorExtras(m).calcular(p.extras, cub, piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32);
+    final ex = MotorExtras(m)
+        .calcular(p.extras, cub, piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32, soportesL: d.soportesL);
 
     final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty || complementos.isNotEmpty;
     final conceptos = <Concepto>[];

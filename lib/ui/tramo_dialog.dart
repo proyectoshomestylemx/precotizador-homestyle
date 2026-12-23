@@ -7,6 +7,7 @@ import '../motor/especial.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
 import 'formato.dart';
+import 'repisas.dart';
 
 /// Abre el editor de un tramo. Devuelve el tramo editado o null si se cancela.
 Future<Tramo?> editarTramo(BuildContext context, Modelo m, Tramo t, Acabado acabadoProyecto) {
@@ -35,17 +36,14 @@ class _TramoEditor extends StatefulWidget {
 class _TramoEditorState extends State<_TramoEditor> {
   late Tramo t;
   late Despiece desp;
-  late final TextEditingController _nombre, _pies, _pulg, _ancho, _alto, _cant, _esp, _fondo;
+  late final TextEditingController _nombre, _ancho, _alto, _cant, _esp, _fondo;
 
   @override
   void initState() {
     super.initState();
     t = Tramo.fromJson(widget.original.toJson());
     desp = Despiece(widget.m);
-    final ft = (t.largoPulg / 12).floor();
     _nombre = TextEditingController(text: t.nombre);
-    _pies = TextEditingController(text: t.largoPulg > 0 ? '$ft' : '');
-    _pulg = TextEditingController(text: t.largoPulg > 0 ? numero(t.largoPulg - ft * 12) : '');
     _ancho = TextEditingController(text: t.largoPulg > 0 ? numero(t.largoPulg) : '');
     _alto = TextEditingController(text: numero(t.alto));
     _cant = TextEditingController(text: numero(t.cant));
@@ -72,10 +70,6 @@ class _TramoEditorState extends State<_TramoEditor> {
 
   double _n(TextEditingController c) => double.tryParse(c.text.replaceAll(',', '.')) ?? 0;
 
-  void _largo() {
-    setState(() => t.largoPulg = _n(_pies) * 12 + _n(_pulg));
-  }
-
   @override
   Widget build(BuildContext context) {
     final m = widget.m;
@@ -94,23 +88,7 @@ class _TramoEditorState extends State<_TramoEditor> {
         onChanged: (v) => t.nombre = v,
       ),
       const SizedBox(height: 12),
-      if (lineal) ...[
-        Row(
-          children: [
-            Expanded(child: _numField(_pies, 'Largo (pies)', _largo)),
-            const SizedBox(width: 10),
-            Expanded(child: _numField(_pulg, '+ pulgadas', _largo)),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            'Longitud neta: ${piesPulgadas(t.largoPulg)} = ${numero(t.largoPulg)}" = ${numero(t.largoPies)} ft',
-            style: const TextStyle(fontSize: 12),
-          ),
-        ),
-        const SizedBox(height: 12),
-      ],
+      if (lineal) ...[_numField(_ancho, 'Largo neto (pulgadas)', () => setState(() => t.largoPulg = _n(_ancho))), const SizedBox(height: 12)],
       if (t.tipo == TipoTramo.inferior)
         desplegable<double>('Fondo', t.fondo, {
           24: '24" (estándar)',
@@ -221,8 +199,35 @@ class _TramoEditorState extends State<_TramoEditor> {
           ),
         ),
       ],
+      if (t.tipo == TipoTramo.repisa) ...[
+        SelectorRepisa(mensula: t.esMensula, onChanged: (v) => setState(() => t.clave = v ? claveMensula : claveRepisa)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(child: _numField(_ancho, 'Largo (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_fondo, 'Fondo (pulg)', () => setState(() => t.fondo = _n(_fondo)))),
+            if (t.esMensula) ...[
+              const SizedBox(width: 10),
+              Expanded(child: _numField(_esp, 'Grosor (pulg)', () => setState(() => t.espesorMensula = _n(_esp)))),
+            ],
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
+          ],
+        ),
+        if (!t.esMensula)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Con soportes L'),
+            subtitle: const Text('Apágalo si va fija entre dos muebles o costados.'),
+            value: t.soportes,
+            onChanged: (v) => setState(() => t.soportes = v),
+          ),
+      ],
       if (t.tipo == TipoTramo.panel) ...[
-        desplegable<int>('Tipo', t.clave, {for (final p in desp.paneles) p.clave: '${p.codigo} · ${p.descripcion}'}, (v) => setState(() => t.clave = v)),
+        desplegable<int>('Tipo', t.clave, {
+          for (final p in desp.paneles.where((p) => p.codigo != 'ME' || p.clave == t.clave)) p.clave: '${p.codigo} · ${p.descripcion}',
+        }, (v) => setState(() => t.clave = v)),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -238,7 +243,7 @@ class _TramoEditorState extends State<_TramoEditor> {
           _numField(_esp, 'Espesor de ménsula (pulg)', () => setState(() => t.espesorMensula = _n(_esp))),
         ],
       ],
-      if (t.tipo != TipoTramo.panel && t.tipo != TipoTramo.complemento) ...[
+      if (t.tipo != TipoTramo.panel && t.tipo != TipoTramo.complemento && t.tipo != TipoTramo.repisa) ...[
         const SizedBox(height: 12),
         Row(
           children: [

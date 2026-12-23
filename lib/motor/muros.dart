@@ -45,11 +45,63 @@ class Punta {
   double get anchoEsquinero => double.tryParse(RegExp(r'\d+').firstMatch(codigo)?.group(0) ?? '') ?? 36;
 }
 
+/// Ménsulas o repisas colocadas en un muro.
+class RepisaMuro {
+  String tipo; // mensula (flotante gruesa) o repisa (tablero de ¾″)
+  double ancho; // largo de cada una, pulgadas
+  double fondo;
+  double espesor; // solo ménsula
+  int cant; // niveles, una arriba de otra
+  bool soportes; // repisa con soportes L
+  bool enLugarDeSuperiores; // ocupa ese ancho del muro y ahí no van gabinetes de arriba
+  Acabado? acabado; // null = acabado del proyecto
+  RepisaMuro({
+    this.tipo = 'mensula',
+    this.ancho = 36,
+    this.fondo = 12,
+    this.espesor = 3,
+    this.cant = 2,
+    this.soportes = true,
+    this.enLugarDeSuperiores = true,
+    this.acabado,
+  });
+  bool get esMensula => tipo == 'mensula';
+
+  Map<String, dynamic> toJson() => {
+    'tipo': tipo,
+    'ancho': ancho,
+    'fondo': fondo,
+    'espesor': espesor,
+    'cant': cant,
+    'soportes': soportes,
+    'enLugarDeSuperiores': enLugarDeSuperiores,
+    'acabado': acabado?.toJson(),
+  };
+  factory RepisaMuro.fromJson(Map<String, dynamic> j) => RepisaMuro(
+    tipo: j['tipo'] ?? 'mensula',
+    ancho: (j['ancho'] as num?)?.toDouble() ?? 36,
+    fondo: (j['fondo'] as num?)?.toDouble() ?? 12,
+    espesor: (j['espesor'] as num?)?.toDouble() ?? 3,
+    cant: (j['cant'] as num?)?.toInt() ?? 1,
+    soportes: j['soportes'] ?? true,
+    enLugarDeSuperiores: j['enLugarDeSuperiores'] ?? true,
+    acabado: j['acabado'] == null ? null : Acabado.fromJson(j['acabado']),
+  );
+
+  /// "2 ménsulas de 36″ × 12″, grosor 3″".
+  String get texto => textoRepisa(mensula: esMensula, cant: cant.toDouble(), largo: ancho, fondo: fondo, grosor: espesor);
+}
+
+String textoRepisa({required bool mensula, required double cant, required double largo, required double fondo, required double grosor}) {
+  final n = mensula ? 'ménsula' : 'repisa';
+  return '${_n(cant)} $n${cant == 1 ? '' : 's'} de ${_n(largo)}″ × ${_n(fondo)}″${mensula ? ', grosor ${_n(grosor)}″' : ''}';
+}
+
 /// Un tramo de color en la cinta del muro.
 class Segmento {
   final String nombre;
   final double ancho;
-  final String clase; // inferior, superior, esquinero, esquina, torre, hueco, libre
+  final String clase; // inferior, superior, esquinero, esquina, torre, hueco, repisa, libre
   const Segmento(this.nombre, this.ancho, this.clase);
 }
 
@@ -81,6 +133,7 @@ class Muro {
   String estufa; // ninguna, piso (hueco sin mueble) o parrilla (base BP)
   double anchoEstufa;
   bool costadosAuto; // costados de refri y de lados visibles
+  List<RepisaMuro> repisas; // ménsulas y repisas de este muro
 
   Muro({
     this.nombre = 'Muro',
@@ -108,7 +161,9 @@ class Muro {
     this.estufa = 'ninguna',
     this.anchoEstufa = 30,
     this.costadosAuto = true,
-  }) : izquierda = izquierda ?? Punta(),
+    List<RepisaMuro>? repisas,
+  }) : repisas = repisas ?? [],
+       izquierda = izquierda ?? Punta(),
        derecha = derecha ?? Punta();
 
   Map<String, dynamic> toJson() => {
@@ -137,6 +192,7 @@ class Muro {
     'estufa': estufa,
     'anchoEstufa': anchoEstufa,
     'costadosAuto': costadosAuto,
+    'repisas': repisas.map((x) => x.toJson()).toList(),
   };
 
   factory Muro.fromJson(Map<String, dynamic> j) => Muro(
@@ -167,6 +223,7 @@ class Muro {
     estufa: j['estufa'] ?? 'ninguna',
     anchoEstufa: (j['anchoEstufa'] as num?)?.toDouble() ?? 30,
     costadosAuto: j['costadosAuto'] ?? false,
+    repisas: ((j['repisas'] ?? []) as List).map((e) => RepisaMuro.fromJson(e)).toList(),
   );
 
   static const double esquina = 36;
@@ -217,7 +274,13 @@ class Muro {
   double netoInferior(Modelo m) =>
       inferiores ? largo - anchoPunta(m, izquierda, abajo: true) - anchoPunta(m, derecha, abajo: true) - huecoInferior - huecoEstufa : 0;
 
-  double netoSuperior(Modelo m) => superiores ? largo - anchoPunta(m, izquierda, abajo: false) - anchoPunta(m, derecha, abajo: false) - sinSuperior : 0;
+  /// Pulgadas del muro donde van ménsulas o repisas en lugar de superiores.
+  double get anchoRepisas => repisas.where((x) => x.enLugarDeSuperiores && x.cant > 0).fold(0.0, (a, x) => a + x.ancho);
+
+  /// Lo que queda arriba entre las dos puntas.
+  double libreArriba(Modelo m) => largo - anchoPunta(m, izquierda, abajo: false) - anchoPunta(m, derecha, abajo: false);
+
+  double netoSuperior(Modelo m) => superiores ? libreArriba(m) - sinSuperior - anchoRepisas : 0;
 
   /// Tramos que la app costea con el motor del Excel.
   List<Tramo> tramos(Modelo m) {
@@ -305,6 +368,22 @@ class Muro {
         ),
       );
     }
+    for (final (i, x) in repisas.indexed) {
+      if (x.cant <= 0 || x.ancho <= 0) continue;
+      out.add(
+        Tramo(
+          tipo: TipoTramo.repisa,
+          nombre: '$nombre · ${x.esMensula ? 'ménsulas' : 'repisas'}${repisas.length > 1 ? ' ${i + 1}' : ''}',
+          clave: x.esMensula ? claveMensula : claveRepisa,
+          cant: x.cant.toDouble(),
+          largoPulg: x.ancho,
+          fondo: x.fondo,
+          espesorMensula: x.espesor,
+          soportes: x.soportes,
+          acabado: x.acabado?.copia(),
+        ),
+      );
+    }
     for (final (i, p) in puntas.indexed) {
       final lado = i == 0 ? 'izquierda' : 'derecha';
       if (p.tipo == TipoPunta.torre && p.clave > 0) {
@@ -369,7 +448,8 @@ class Muro {
     if (estufa == 'parrilla') 'base de parrilla de ${_n(anchoEstufa)}″',
     if (estufa == 'piso') 'hueco de estufa de ${_n(anchoEstufa)}″',
     if (inferiores && puertaAlta) 'bases de puerta alta',
-    if (superiores) 'superiores de ${_n(altoSuperior)}″',
+    if (superiores && netoSuperior(m) > 0) 'superiores de ${_n(altoSuperior)}″',
+    for (final x in repisas.where((x) => x.cant > 0)) x.texto,
     for (final p in puntas.where((p) => p.tipo == TipoPunta.torre && p.clave == 0)) 'torre de ${_n(p.ancho)}″ × ${_n(p.alto)}″ × ${_n(p.fondo)}″',
     for (final p in puntas.where((p) => p.tipo == TipoPunta.hueco && p.refri && costadosAuto)) 'refri de ${_n(p.ancho)}″ con costados',
   ];
@@ -406,7 +486,10 @@ class Muro {
         out.add(Segmento('Superiores', netoSuperior(m), 'superior'));
         if (sinSuperior > 0) out.add(Segmento('Sin superior', sinSuperior, 'libre'));
       } else {
-        out.add(Segmento('Sin superiores', largo - anchoPunta(m, izquierda, abajo: false) - anchoPunta(m, derecha, abajo: false), 'libre'));
+        out.add(Segmento('Sin superiores', libreArriba(m) - anchoRepisas, 'libre'));
+      }
+      for (final x in repisas.where((x) => x.enLugarDeSuperiores && x.cant > 0)) {
+        out.add(Segmento('${x.cant} ${x.esMensula ? 'ménsula' : 'repisa'}${x.cant == 1 ? '' : 's'}', x.ancho, 'repisa'));
       }
     }
     out.add(_seg(m, derecha, abajo: abajo));
@@ -416,8 +499,9 @@ class Muro {
   List<String> avisos(Modelo m) => [
     if (largo <= 0) '$nombre: falta la medida total.',
     if (inferiores && netoInferior(m) < 0) '$nombre: las puntas y huecos miden más que el muro (abajo).',
-    if (superiores && netoSuperior(m) < 0) '$nombre: las puntas y el espacio sin superiores miden más que el muro (arriba).',
+    if (superiores && netoSuperior(m) < 0) '$nombre: las puntas, las ménsulas y el espacio sin superiores miden más que el muro (arriba).',
+    if (!superiores && anchoRepisas > libreArriba(m)) '$nombre: las ménsulas o repisas miden más que el muro.',
   ];
 }
 
-String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');

@@ -41,7 +41,7 @@ class ResumenPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(color: cCarbon, borderRadius: BorderRadius.circular(24)),
-      child: DefaultTextStyle(
+      child: DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white, fontSize: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,7 +89,7 @@ class ResumenPanel extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(dinero(pr.subtotal), style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w900, height: 1.1)),
             ),
-            if (pie != null) Text('${dinero(pie)} por pie lineal · ${numero(cot.piesLineales)} ft', style: suave),
+            if (pie != null) Text('${dinero(pie)} por pie lineal · ${pulgadas(cot.piesLineales * 12)} en total', style: suave),
             const SizedBox(height: 14),
             _rango(pr.subtotal, p.rapido ? 0.10 : 0.05),
             const SizedBox(height: 14),
@@ -187,6 +187,7 @@ class ResumenPanel extends StatelessWidget {
               onPressed: cot.vacia ? null : onPdfCliente,
               icon: const Icon(Icons.request_quote_outlined),
               label: const Text('Precotización PDF para cliente'),
+              style: FilledButton.styleFrom(disabledBackgroundColor: const Color(0xFF33372F), disabledForegroundColor: const Color(0xFF9DA196)),
             ),
             const SizedBox(height: 10),
             Row(
@@ -273,13 +274,17 @@ class ResumenPanel extends StatelessWidget {
   Widget _botonOscuro(String t, IconData i, VoidCallback? f) => OutlinedButton.icon(
     onPressed: f,
     icon: Icon(i, size: 18),
-    label: Text(t, overflow: TextOverflow.ellipsis),
+    label: Text(
+      t,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+    ),
     style: OutlinedButton.styleFrom(
       foregroundColor: Colors.white,
+      disabledForegroundColor: const Color(0xFF9DA196),
       side: const BorderSide(color: Color(0xFF4A4E44)),
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
     ),
   );
 }

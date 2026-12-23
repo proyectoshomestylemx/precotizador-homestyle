@@ -3,10 +3,10 @@
     "short_name": "Precotizador HS",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#2E3A46",
-    "theme_color": "#2E3A46",
+    "background_color": "#1F211C",
+    "theme_color": "#1F211C",
     "description": "Costo de gabinetería por pies lineales",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
@@ -31,5 +31,6 @@
             "type": "image/png",
             "purpose": "maskable"
         }
-    ]
+    ],
+    "lang": "es"
 }

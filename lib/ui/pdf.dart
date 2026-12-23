@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
+import '../motor/muros.dart';
 import '../motor/tramos.dart';
 import 'formato.dart';
 
@@ -48,9 +49,12 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
   String descTramo(Tramo t) {
     final n = t.nombre.isEmpty ? t.tipo.titulo : t.nombre;
     return switch (t.tipo) {
-      TipoTramo.inferior || TipoTramo.isla || TipoTramo.superior => '$n: ${piesPulgadas(t.largoPulg)}',
+      TipoTramo.inferior || TipoTramo.isla || TipoTramo.superior => '$n: ${numero(t.largoPulg)}"',
       TipoTramo.torre || TipoTramo.pieza => '$n: ${numero(t.cant)} × ${m.porClave[t.clave]?.descripcion ?? ''}',
       TipoTramo.panel || TipoTramo.complemento => '$n: ${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}"',
+      TipoTramo.repisa =>
+        '$n: ${_pulg(textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula))}'
+            '${t.soportes && !t.esMensula ? ', con soportes L' : ''}',
       TipoTramo.especial => '$n: ${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}" × ${numero(t.fondo)}"',
     };
   }
@@ -174,19 +178,21 @@ String _descripcionMuebles(Modelo m, Cotizacion cot) {
   final partes = <String>[
     '${p.producto} con frentes de ${a.linea.replaceAll('Melam.', 'melamina').replaceAll('Text.', 'texturizada')} ${a.marca} color ${a.color}',
     if (sup != null) 'superiores en ${sup.marca} color ${sup.color}',
-    jal,
-    cierre,
+    // Un proyecto de puras ménsulas o repisas no lleva jaladeras ni bisagras.
+    if (cot.desglose.gabinetes.isNotEmpty) ...[jal, cierre],
   ];
   final incluye = <String>[
-    if (cot.piesLineales > 0) '${numero(cot.piesLineales)} pies lineales de gabinetes',
+    if (cot.piesLineales > 0) '${numero(cot.piesLineales * 12)}" lineales de gabinetes',
     for (final x in p.muros) ...x.estandares(m).where((e) => !e.startsWith('superiores de') && !e.startsWith('bases de')),
     for (final t in p.tramos)
       if (t.tipo == TipoTramo.isla)
         'isla de ${numero(t.largoPulg)}"'
+      else if (t.tipo == TipoTramo.repisa)
+        textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula)
       else if (t.tipo == TipoTramo.especial || t.tipo == TipoTramo.torre)
         '${t.cant > 1 ? '${numero(t.cant)} × ' : ''}${t.nombre.isEmpty ? t.tipo.titulo.toLowerCase() : t.nombre.toLowerCase()}',
     for (final x in p.accesorios) '${x.tipo} ${x.modelo}'.trim(),
-    if (p.zocloAuto) 'zoclo de aluminio',
+    if (p.zocloAuto && p.piesInferiores(m) > 0) 'zoclo de aluminio',
     p.incluirInstalacion ? 'instalación en ${p.ciudad}' : 'sin instalación',
   ];
   return _pulg('${partes.join(', ')}. Incluye ${incluye.toSet().join(', ')}.');
@@ -227,7 +233,7 @@ Future<Uint8List> _pdfCliente(Modelo m, Cotizacion cot, pw.MemoryImage? logo) as
     if (cot.precioMuebles > 0) [_descripcionMuebles(m, cot), 'PZ', '1', dinero(cot.precioMuebles), dinero(cot.precioMuebles)],
     if (cot.precioCubierta > 0)
       [
-        _pulg('Cubierta de ${cubiertaNombre ?? 'cubierta'}${ftCubierta > 0 ? ', ${numero(ftCubierta)} pies lineales aprox.' : ''}'),
+        _pulg('Cubierta de ${cubiertaNombre ?? 'cubierta'}${ftCubierta > 0 ? ', ${numero(ftCubierta * 12)}" lineales aprox.' : ''}'),
         'PZ',
         '1',
         dinero(cot.precioCubierta),

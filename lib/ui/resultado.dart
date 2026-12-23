@@ -55,8 +55,8 @@ class _ResultadoViewState extends State<ResultadoView> {
                 Text(
                   [
                     'Costo de muebles ${dinero(cot.costo)}',
-                    if (cot.piesLineales > 0) '${numero(cot.piesLineales)} ft lineales',
-                    if (cot.costoPorPie != null) '${dinero(cot.costoPorPie!)} por ft',
+                    if (cot.piesLineales > 0) '${pulgadas(cot.piesLineales * 12)} lineales',
+                    if (cot.costoPorPie != null) '${dinero(cot.costoPorPie!)} por pie lineal',
                     '${numero(r.horasProduccion)} h de producción',
                     if (p.incluirInstalacion) '${numero(r.horasInstalacion)} h de instalación',
                   ].join(' · '),

@@ -52,25 +52,38 @@ class Repositorio {
     modeloImportado = false;
   }
 
-  List<Proyecto> proyectos() {
+  /// Cotizaciones guardadas tal cual están en el dispositivo.
+  List<dynamic> _guardados() {
+    final s = _prefs.getString(_kProyectos);
+    if (s == null) return [];
     try {
-      final s = _prefs.getString(_kProyectos);
-      if (s == null) return [];
-      final l = (jsonDecode(s) as List).map((e) => Proyecto.fromJson(e)).toList();
-      l.sort((a, b) => b.fecha.compareTo(a.fecha));
-      return l;
+      return jsonDecode(s) as List;
     } catch (_) {
       return [];
     }
   }
 
+  List<Proyecto> proyectos() {
+    final l = <Proyecto>[];
+    for (final j in _guardados()) {
+      try {
+        l.add(Proyecto.fromJson(j));
+      } catch (_) {
+        // Una cotización que no se puede leer no debe esconder a las demás.
+      }
+    }
+    l.sort((a, b) => b.fecha.compareTo(a.fecha));
+    return l;
+  }
+
+  static bool _es(dynamic j, String id) => j is Map && j['id'] == id;
+
   Future<void> guardar(Proyecto p) async {
-    final l = proyectos().where((x) => x.id != p.id).toList()..add(p);
-    await _prefs.setString(_kProyectos, jsonEncode(l.map((e) => e.toJson()).toList()));
+    final l = _guardados().where((j) => !_es(j, p.id)).toList()..add(p.toJson());
+    await _prefs.setString(_kProyectos, jsonEncode(l));
   }
 
   Future<void> borrar(String id) async {
-    final l = proyectos().where((x) => x.id != id).toList();
-    await _prefs.setString(_kProyectos, jsonEncode(l.map((e) => e.toJson()).toList()));
+    await _prefs.setString(_kProyectos, jsonEncode(_guardados().where((j) => !_es(j, id)).toList()));
   }
 }
