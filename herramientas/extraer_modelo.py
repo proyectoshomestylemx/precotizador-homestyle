@@ -52,7 +52,7 @@ for r in range(2,8):
     if lis.cell(r,35).value: unidades.append(dict(nombre=str(lis.cell(r,35).value),rendimiento=num(lis.cell(r,36).value)))
 # --- catalogo
 bdd=wb['BDD']
-campos=dict(clave='B',codigo='C',descripcion='D',tipo='F',B='G',H='J',P='L',entrepanos='M',bisEasy='N',bisDiag='O',bisagras='P',rieles='Q',rielesSimples='R',push='S',piston='T',
+campos=dict(clave='B',codigo='C',descripcion='D',cd='E',tipo='F',B='G',H='J',P='L',entrepanos='M',bisEasy='N',bisDiag='O',bisagras='P',rieles='Q',rielesSimples='R',push='S',piston='T',
  blancaPie2='BC',hBlanca58='BL',hColor='BM',hBlanca12='BN',hMdf14='BO',hTriplay='BP',hFormaica='BQ',hAluminio='BR',
  ccGab='BS',ccEntre='BT',ccCajon='BU',ccBlanco='BV',ccColor='BY',
  chilillo2='CA',chilillo15='CB',chilillo1='CC',chilillo58='CD',clavos='CE',taquete='CF',pija='CG',tapas='CH',topes='CI',soportes='CJ',
@@ -66,7 +66,7 @@ for a,b,kind in bloques:
         d={'grupo':kind}
         for k,c in campos.items():
             v=bdd.cell(r,ci(c)).value
-            if k in('codigo','descripcion','tipo','drawer','pantry'): d[k]=(str(v).strip() if v not in (None,0) else '')
+            if k in('codigo','descripcion','tipo','drawer','pantry','cd'): d[k]=(str(v).strip() if v not in (None,0) else '')
             else: d[k]=num(v)
         d['clave']=int(cl)
         cat.append(d)

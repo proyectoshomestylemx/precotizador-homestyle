@@ -18,25 +18,29 @@ void main() {
       final ent = e.value['entrada'] as Map<String, dynamic>;
       final ac = Acabado.fromJson(ent['acabado']);
       final gabs = (ent['gabinetes'] as List)
-          .map((g) => LineaGabinete(
-                clave: g['clave'],
-                cant: (g['cant'] ?? 1).toDouble(),
-                cierre: g['cierre'] ?? 'Estándar',
-                interiorColor: g['interiorColor'] ?? false,
-                frente: g['frente'] ?? 'Estándar',
-                aventos: g['aventos'] ?? false,
-                acabado: ac,
-              ))
+          .map(
+            (g) => LineaGabinete(
+              clave: g['clave'],
+              cant: (g['cant'] ?? 1).toDouble(),
+              cierre: g['cierre'] ?? 'Estándar',
+              interiorColor: g['interiorColor'] ?? false,
+              frente: g['frente'] ?? 'Estándar',
+              aventos: g['aventos'] ?? false,
+              acabado: ac,
+            ),
+          )
           .toList();
       final pans = ((ent['paneles'] ?? []) as List)
-          .map((p) => LineaPanel(
-                clave: p['clave'],
-                cant: (p['cant'] ?? 1).toDouble(),
-                ancho: (p['B'] as num).toDouble(),
-                alto: (p['H'] as num).toDouble(),
-                espesorMensula: ((p['G'] ?? 0) as num).toDouble(),
-                acabado: ac,
-              ))
+          .map(
+            (p) => LineaPanel(
+              clave: p['clave'],
+              cant: (p['cant'] ?? 1).toDouble(),
+              ancho: (p['B'] as num).toDouble(),
+              alto: (p['H'] as num).toDouble(),
+              espesorMensula: ((p['G'] ?? 0) as num).toDouble(),
+              acabado: ac,
+            ),
+          )
           .toList();
       final r = motor.calcular(
         gabinetes: gabs,
@@ -74,7 +78,10 @@ void main() {
     expect(d.gabinetes.length, 1);
     expect(modelo.porClave[d.gabinetes.first.clave]!.codigo, 'BA30');
     expect(d.gabinetes.first.cant, 4);
-    final r = motor.calcular(gabinetes: d.gabinetes, ajustes: Ajustes(ciudad: 'Mexicali', unidad: 'TC07'));
+    final r = motor.calcular(
+      gabinetes: d.gabinetes,
+      ajustes: Ajustes(ciudad: 'Mexicali', unidad: 'TC07'),
+    );
     expect(r.resumen.totalCostos, closeTo(esc['ba30x4']['resumen']['totalCostos'], 0.01));
   });
 
@@ -87,7 +94,11 @@ void main() {
       Tramo(tipo: TipoTramo.torre, clave: 92, cant: 1),
     ], ac);
     expect(d.gabinetes.isNotEmpty, true);
-    final r = motor.calcular(gabinetes: d.gabinetes, paneles: d.paneles, ajustes: Ajustes(ciudad: 'Mexicali', unidad: 'TC07'));
+    final r = motor.calcular(
+      gabinetes: d.gabinetes,
+      paneles: d.paneles,
+      ajustes: Ajustes(ciudad: 'Mexicali', unidad: 'TC07'),
+    );
     expect(r.avisos, isEmpty);
     expect(r.costoTotal, greaterThan(0));
   });
@@ -100,7 +111,11 @@ void main() {
       Tramo(tipo: TipoTramo.isla, largoPulg: 96, cierre: 'Lento'),
       Tramo(tipo: TipoTramo.torre, clave: 96, cant: 1, cierre: 'Lento'),
     ], ac);
-    final r = motor.calcular(gabinetes: d.gabinetes, paneles: d.paneles, ajustes: Ajustes(ciudad: 'Mexicali', unidad: 'TC07'));
+    final r = motor.calcular(
+      gabinetes: d.gabinetes,
+      paneles: d.paneles,
+      ajustes: Ajustes(ciudad: 'Mexicali', unidad: 'TC07'),
+    );
     // Total de costos (RDC!C31) del Excel 6.68 recalculado con las mismas piezas.
     expect(r.resumen.totalCostos, closeTo(39081.6683, 0.01));
   });

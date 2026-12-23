@@ -1,7 +1,7 @@
 # Precotizador HomeStyle
 
 App en Flutter (un solo código para Windows, Android, iPhone/iPad, Mac y web) que calcula
-el **costo total real** de un proyecto de gabinetería a partir de tramos en pies lineales.
+el **costo total real** de un proyecto de gabinetería a partir de las medidas de cada muro, siempre en pulgadas.
 El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y RDC).
 
 ## Cómo funciona
@@ -19,6 +19,9 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
 5. Cubierta, backsplash, lambrín, iluminación LED, zoclo, repisas y ménsulas se calculan con
    las tarifas del precotizador anterior (Modelo 1.2.5), porque el Excel 6.68 no las tiene.
    Están en `assets/modelo.json` → `extras` y se pueden ajustar ahí.
+   Las **ménsulas** (flotantes, huecas y gruesas) y las **repisas** (tablero de ¾″) se capturan en
+   el muro o sueltas, con el botón "Ménsulas o repisas". La ménsula usa la pieza `ME` del Excel
+   (forrada por todos lados, 2.5 h) y la repisa el tablero `PA2C` (0.5 h) más soportes L opcionales.
 6. Cualquier concepto del desglose acepta un importe manual (toca el concepto).
 7. El resultado principal es el **costo total con margen 0 %**. La cadena comercial
    (administración, reserva, contribución y ajuste comercial) está en 0 % por defecto. Atajos:
@@ -75,7 +78,8 @@ flutter test                      # pruebas contra el Excel
 flutter build windows             # PC (necesita Visual Studio con "Desarrollo para escritorio con C++")
 flutter build apk                 # Android (necesita Android Studio / SDK)
 flutter build ipa                 # iPhone/iPad (necesita Mac con Xcode y cuenta de Apple Developer)
-flutter build web                 # versión web instalable
+flutter build web --release --no-web-resources-cdn
+python3 herramientas/preparar_web.py build/web   # para que abra sin internet y se instale en iPhone
 ```
 
 ## Estructura
@@ -85,6 +89,8 @@ flutter build web                 # versión web instalable
 - `lib/motor/tramos.dart` captura por pies lineales y división en módulos
 - `lib/datos/` proyectos guardados y repositorio local
 - `lib/ui/` pantallas y PDF (interno y para cliente)
+- `lib/ui/instructivo.dart` textos del instructivo; sus imágenes (`assets/ayuda/`) se rehacen con
+  `flutter test herramientas/capturas_test.dart`
 - `herramientas/` extractor del modelo y motor de referencia en Python
 - `test/` pruebas contra resultados del Excel
 
@@ -98,6 +104,13 @@ flutter build web                 # versión web instalable
 Cada cambio en `main` corre las pruebas y compila el APK de Android, el ZIP para Windows y
 la versión web (pestaña **Actions** → la ejecución → **Artifacts**). Además, cada
 compilación exitosa publica una versión descargable en **Releases** (v1.0.N).
-El APK está firmado con la llave de depuración, así que sirve para uso interno (Android pedirá
-permitir "orígenes desconocidos"). Para la Play Store o la App Store hace falta firmar con cuentas
-de desarrollador.
+
+El APK que sale de ahí lleva una firma de pruebas que cambia cada vez, y Android no deja actualizar
+entre firmas distintas. Antes de repartirlo se firma con la llave fija, que se guarda fuera del
+repositorio:
+
+```
+python3 herramientas/firmar_apk.py Precotizador-HS.apk firmado.apk carpeta_de_la_llave
+```
+
+Para la Play Store o la App Store hacen falta cuentas de desarrollador.

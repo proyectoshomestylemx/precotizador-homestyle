@@ -7,7 +7,11 @@ import 'acabado_editor.dart';
 import 'extras_editor.dart';
 import 'muro_dialog.dart';
 import '../motor/muros.dart';
+import '../motor/calculo.dart';
+import 'estilo.dart';
+import 'resumen.dart';
 import 'formato.dart';
+import 'instructivo_page.dart';
 import 'pdf.dart';
 import 'resultado.dart';
 import 'tramo_dialog.dart';
@@ -35,12 +39,149 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final base = Tramo(
       tipo: tipo,
       nombre: '${tipo.titulo} $n',
-      largoPulg: tipo == TipoTramo.panel ? 24 : 0,
-      alto: tipo == TipoTramo.panel ? 30.5 : 30,
+      largoPulg: switch (tipo) {
+        TipoTramo.panel => 24,
+        TipoTramo.especial => 30,
+        TipoTramo.complemento => 3,
+        _ => 0,
+      },
+      alto: switch (tipo) {
+        TipoTramo.panel || TipoTramo.especial || TipoTramo.complemento => 30.5,
+        _ => 30,
+      },
       fondo: tipo == TipoTramo.superior ? 12 : 24,
+    );
+    if (tipo == TipoTramo.inferior || tipo == TipoTramo.isla) base.estandar();
+    final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
+    if (t != null) _cambio(() => p.tramos.add(t));
+  }
+
+  /// Lo que lleva puertas o cajones; a ménsulas, repisas, paneles y vistas no les toca el cierre.
+  static bool _llevaCierre(Tramo t) => t.tipo != TipoTramo.panel && t.tipo != TipoTramo.repisa && t.tipo != TipoTramo.complemento;
+
+  /// Ménsulas o repisas que no van en un muro capturado.
+  Future<void> _agregarRepisa() async {
+    final n = p.tramos.where((t) => t.tipo == TipoTramo.repisa).length + 1;
+    final base = Tramo(
+      tipo: TipoTramo.repisa,
+      nombre: 'Ménsulas o repisas${n == 1 ? '' : ' $n'}',
+      clave: claveMensula,
+      largoPulg: 36,
+      fondo: 12,
+      espesorMensula: 3,
+      cant: 2,
+      soportes: true,
     );
     final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
     if (t != null) _cambio(() => p.tramos.add(t));
+  }
+
+  /// Cajas a medida para clósets, alacenas y muebles (piezas especiales con medidas típicas).
+  static final _cajas = <(String, IconData, Tramo Function())>[
+    (
+      'Torre de alacena',
+      Icons.door_sliding_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'T', largoPulg: 24, alto: 84, fondo: 24, puertas: 2, entrepanos: 5),
+    ),
+    (
+      'Torre de clóset',
+      Icons.checkroom_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'T', largoPulg: 36, alto: 84, fondo: 21, puertas: 2, entrepanos: 4),
+    ),
+    (
+      'Cajonera',
+      Icons.inventory_2_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'B', largoPulg: 24, alto: 30.5, fondo: 21, puertas: 0, cajoneras: 3, entrepanos: 0),
+    ),
+    (
+      'Mueble bajo (TV, buró)',
+      Icons.tv_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'B', largoPulg: 72, alto: 20, fondo: 18, puertas: 4, entrepanos: 1),
+    ),
+    (
+      'Superior a medida',
+      Icons.view_agenda_outlined,
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'W', largoPulg: 36, alto: 30, fondo: 12, puertas: 2, entrepanos: 2),
+    ),
+    ('Maletero', Icons.luggage_outlined, () => Tramo(tipo: TipoTramo.especial, tipoGab: 'W', largoPulg: 36, alto: 18, fondo: 21, puertas: 2, entrepanos: 0)),
+  ];
+
+  Future<void> _agregarCaja((String, IconData, Tramo Function()) c) async {
+    final n = p.tramos.where((t) => t.nombre.startsWith(c.$1)).length + 1;
+    final base = c.$3()..nombre = n == 1 ? c.$1 : '${c.$1} $n';
+    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
+    if (cierres.isNotEmpty) base.cierre = cierres.first;
+    final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
+    if (t != null) _cambio(() => p.tramos.add(t));
+  }
+
+  /// Muros iniciales según la forma de la cocina.
+  Future<void> _forma(String f) async {
+    final m = widget.repo.modelo;
+    final muros = switch (f) {
+      'L' => [
+        Muro(
+          nombre: 'Muro A',
+          derecha: Punta(tipo: TipoPunta.esquinero),
+          tarja: 36,
+          cajoneras: 1,
+          altoSuperior: 36,
+        ),
+        Muro(
+          nombre: 'Muro B',
+          izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
+          estufa: 'piso',
+          altoSuperior: 36,
+        ),
+      ],
+      'U' => [
+        Muro(
+          nombre: 'Muro A',
+          derecha: Punta(tipo: TipoPunta.esquinero),
+          altoSuperior: 36,
+        ),
+        Muro(
+          nombre: 'Muro B',
+          izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
+          derecha: Punta(tipo: TipoPunta.esquinero),
+          tarja: 36,
+          cajoneras: 1,
+          altoSuperior: 36,
+        ),
+        Muro(
+          nombre: 'Muro C',
+          izquierda: Punta(tipo: TipoPunta.esquinaOtroMuro),
+          estufa: 'piso',
+          altoSuperior: 36,
+        ),
+      ],
+      _ => [Muro(nombre: 'Muro A', tarja: 36, cajoneras: 1, estufa: 'piso', altoSuperior: 36)],
+    };
+    _cambio(() => p.muros.addAll(muros));
+    // Pide la medida de cada muro de inmediato.
+    for (var i = p.muros.length - muros.length; i < p.muros.length; i++) {
+      if (!mounted) return;
+      final r = await editarMuro(context, m, p.muros[i], p.acabado, rapido: p.rapido);
+      if (r != null) _cambio(() => p.muros[i] = r);
+    }
+  }
+
+  final _scroll = ScrollController();
+  final _llaves = List.generate(5, (_) => GlobalKey());
+  static const _pasos = ['Proyecto', 'Espacio', 'Gabinetería', 'Cubierta', 'Extras'];
+
+  void _ir(int i) {
+    final c = _llaves[i].currentContext;
+    if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+  }
+
+  Future<void> _abrirDesglose() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DesglosePage(repo: widget.repo, proyecto: p),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   @override
@@ -48,232 +189,503 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final m = widget.repo.modelo;
     final cot = Cotizacion.calcular(m, p);
     final ancho = MediaQuery.of(context).size.width;
-    final captura = _captura(cot);
-    final resultado = ResultadoView(
+    ResumenPanel panel([VoidCallback? alCambiar]) => ResumenPanel(
       modelo: m,
-      cot: cot,
-      onCambio: () => _cambio(() {}),
+      cot: Cotizacion.calcular(m, p),
+      onPdfCliente: () => compartirPdf(m, Cotizacion.calcular(m, p), interno: false),
+      onPdfInterno: () => compartirPdf(m, Cotizacion.calcular(m, p), interno: true),
+      onDesglose: _abrirDesglose,
+      onIva: (v) {
+        _cambio(() => p.tasaIva = v);
+        alCambiar?.call();
+      },
     );
-    final acciones = [
-      IconButton(
-        tooltip: 'PDF interno',
-        icon: const Icon(Icons.picture_as_pdf_outlined),
-        onPressed: cot.vacia ? null : () => compartirPdf(m, cot, interno: true),
-      ),
-      IconButton(
-        tooltip: 'PDF para cliente',
-        icon: const Icon(Icons.request_quote_outlined),
-        onPressed: cot.vacia ? null : () => compartirPdf(m, cot, interno: false),
-      ),
-    ];
-    final titulo = Text(p.nombre.isEmpty ? 'Nueva cotización' : p.nombre);
+    final resumen = panel();
+    final barra = barraHomeStyle(context, atras: true, acciones: const [BotonInstructivo(), SizedBox(width: 8)]);
+    final captura = _captura(cot, ancho);
 
-    if (ancho >= 1000) {
+    if (ancho >= 1100) {
       return Scaffold(
-        appBar: AppBar(title: titulo, actions: acciones),
-        body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 6, child: captura),
-          const VerticalDivider(width: 1),
-          Expanded(flex: 5, child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: resultado)),
-        ]),
+        appBar: barra,
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1480),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.fromLTRB(28, 24, 20, 48), child: captura),
+                ),
+                SizedBox(
+                  width: ancho >= 1300 ? 440 : 400,
+                  child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(4, 24, 28, 24), child: resumen),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: titulo,
-          actions: acciones,
-          bottom: const TabBar(tabs: [Tab(text: 'Captura'), Tab(text: 'Resultado')]),
-        ),
-        body: TabBarView(children: [
-          captura,
-          SingleChildScrollView(padding: const EdgeInsets.all(16), child: resultado),
-        ]),
-        bottomNavigationBar: _barraTotal(cot),
-      ),
-    );
-  }
-
-  Widget _barraTotal(Cotizacion cot) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.primaryContainer,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text('Costo total (margen 0 %)', style: TextStyle(fontSize: 12)),
-                Text(dinero(cot.costo), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              ]),
+    return Scaffold(
+      appBar: barra,
+      body: SingleChildScrollView(controller: _scroll, padding: const EdgeInsets.fromLTRB(12, 16, 12, 32), child: captura),
+      bottomNavigationBar: Material(
+        color: cCarbon,
+        child: SafeArea(
+          top: false,
+          child: InkWell(
+            onTap: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => DraggableScrollableSheet(
+                expand: false,
+                initialChildSize: 0.9,
+                maxChildSize: 0.95,
+                builder: (_, sc) => StatefulBuilder(
+                  builder: (_, set) => SingleChildScrollView(controller: sc, padding: const EdgeInsets.all(8), child: panel(() => set(() {}))),
+                ),
+              ),
             ),
-            if (cot.costoPorPie != null)
-              Text('${dinero(cot.costoPorPie!)} / ft', style: const TextStyle(fontWeight: FontWeight.w600)),
-          ]),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Precio de lista antes de IVA',
+                          style: TextStyle(color: cLima, fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          dinero(cot.precio.subtotal),
+                          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Text(
+                    'Ver resumen',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
+                  const Icon(Icons.keyboard_arrow_up, color: Colors.white),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _captura(Cotizacion cot) {
+  Widget _captura(Cotizacion cot, double ancho) {
     final m = widget.repo.modelo;
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      _seccion('Proyecto', [
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _nombre,
-              decoration: const InputDecoration(labelText: 'Nombre del proyecto'),
-              onChanged: (v) => _cambio(() => p.nombre = v),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _cliente,
-              decoration: const InputDecoration(labelText: 'Cliente'),
-              onChanged: (v) => _cambio(() => p.cliente = v),
-            ),
-          ),
-        ]),
+    final r = cot.resultado;
+    final angosto = ancho < 700;
+    final superiores = [for (final x in p.muros) x.acabadoSuperior, for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) t.acabado];
+    final acabadoSup = superiores.whereType<Acabado>().firstOrNull;
+    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
+    final cierre = cierres.isEmpty ? 'Estándar' : cierres.first;
+    final cierreMixto = cierres.toSet().length > 1;
+    final modulos = r.partidas.fold(0.0, (a, x) => a + x.cant);
+
+    Widget dos(Widget a, Widget b) => angosto
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 10), b])
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 12),
+              Expanded(child: b),
+            ],
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Encabezado con los pasos.
+        const Text(
+          'COTIZACIÓN PRELIMINAR',
+          style: TextStyle(color: cVerde, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          p.nombre.isEmpty ? 'Nueva cotización' : p.nombre,
+          style: TextStyle(fontSize: angosto ? 28 : 40, fontWeight: FontWeight.w900, color: cCarbon, height: 1.1),
+        ),
         const SizedBox(height: 10),
-        desplegable<String>('Lugar de instalación', p.ciudad, {for (final c in m.ciudades) c.nombre: c.nombre},
-            (v) => _cambio(() => p.ciudad = v)),
-        Plegable(
-          titulo: 'Más datos de obra',
-          resumen: '${p.producto} · bisagras ${p.sistemaBisagras} · ${p.unidad} · '
-              '${p.incluirInstalacion ? 'con instalación' : 'sin instalación'}',
+        Wrap(
+          spacing: 10,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'rapido', label: Text('Rápido'), icon: Icon(Icons.bolt_outlined)),
+                ButtonSegment(value: 'detallado', label: Text('Detallado'), icon: Icon(Icons.tune)),
+              ],
+              selected: {p.modo},
+              style: SegmentedButton.styleFrom(selectedBackgroundColor: cLimaSuave, selectedForegroundColor: cCarbon),
+              onSelectionChanged: (v) => _cambio(() => p.modo = v.first),
+            ),
+            Text(
+              p.rapido ? 'Estándares por zona; solo lo que se contesta en sitio.' : 'Todo a la vista: fondos, módulos, piezas del catálogo y complementos.',
+              style: const TextStyle(color: cTextoSuave, fontSize: 13),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < _pasos.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, bottom: 16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _ir(i),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: cBorde),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '0${i + 1}',
+                            style: const TextStyle(color: cVerde, fontWeight: FontWeight.w800, fontSize: 12),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _pasos[i],
+                            style: const TextStyle(fontWeight: FontWeight.w700, color: cCarbon),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+
+        // 01 Proyecto y nivel
+        Paso(
+          key: _llaves[0],
+          numero: '01',
+          titulo: 'Proyecto y nivel',
+          subtitulo: 'Datos del cliente y el nivel de acabados del que partes.',
           hijos: [
-            Row(children: [
-              Expanded(
-                child: desplegable<String>(
-                    'Producto',
-                    p.producto,
-                    {for (final x in ['Cocina', 'Closet', 'C. Entretenimiento', 'Puerta', 'Mueble', 'Otros']) x: x},
-                    (v) => _cambio(() => p.producto = v)),
+            dos(
+              TextField(
+                controller: _nombre,
+                decoration: const InputDecoration(labelText: 'Proyecto'),
+                onChanged: (v) => _cambio(() => p.nombre = v),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: desplegable<String>('Bisagras', p.sistemaBisagras,
-                    {'Estándar': 'Estándar', 'BLUM': 'BLUM', 'Ninguna': 'Ninguna'}, (v) => _cambio(() => p.sistemaBisagras = v)),
+              TextField(
+                controller: _cliente,
+                decoration: const InputDecoration(labelText: 'Cliente'),
+                onChanged: (v) => _cambio(() => p.cliente = v),
               ),
-            ]),
+            ),
             const SizedBox(height: 10),
-            desplegable<String>('Unidad de traslado', p.unidad,
-                {for (final u in m.unidades) u.nombre: '${u.nombre} (${numero(u.rendimiento)} km/L)'}, (v) => _cambio(() => p.unidad = v)),
+            dos(
+              desplegable<String>('Producto', p.producto, {
+                for (final x in ['Cocina', 'Closet', 'C. Entretenimiento', 'Puerta', 'Mueble', 'Otros']) x: x,
+              }, (v) => _cambio(() => p.producto = v)),
+              desplegable<String>('Lugar de instalación', p.ciudad, {for (final c in m.ciudades) c.nombre: c.nombre}, (v) => _cambio(() => p.ciudad = v)),
+            ),
+            const SizedBox(height: 6),
+            const Subtitulo('Nivel', ayuda: 'Aplica acabado, cierre, cubierta y zoclo. Después puedes cambiar cualquier cosa.'),
+            LayoutBuilder(
+              builder: (context, c) {
+                final ks = paquetes(m);
+                Widget tarjeta(Paquete k) =>
+                    TarjetaOpcion(titulo: k.nombre, detalle: k.descripcion, elegida: p.paquete == k.id, onTap: () => _cambio(() => aplicarPaquete(m, p, k)));
+                if (c.maxWidth < 560) {
+                  return Column(
+                    children: [
+                      for (final k in ks)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: SizedBox(width: double.infinity, child: tarjeta(k)),
+                        ),
+                    ],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < ks.length; i++) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: tarjeta(ks[i]))],
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Material(
+              color: p.incluirInstalacion ? cLimaSuave : const Color(0xFFFAFAF7),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: p.incluirInstalacion ? const Color(0xFFC9DE8F) : cBorde),
+              ),
+              child: CheckboxListTile(
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: cVerde,
+                title: const Text('Instalación incluida', style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Maniobras, traslado y viáticos. Desmarca para comparar.'),
+                value: p.incluirInstalacion,
+                onChanged: (v) => _cambio(() => p.incluirInstalacion = v ?? true),
+              ),
+            ),
+            if (!p.rapido)
+              Plegable(
+                titulo: 'Unidad de traslado',
+                resumen: p.unidad,
+                hijos: [
+                  desplegable<String>('Unidad de traslado', p.unidad, {
+                    for (final u in m.unidades) u.nombre: '${u.nombre} (${numero(u.rendimiento)} km/L)',
+                  }, (v) => _cambio(() => p.unidad = v)),
+                ],
+              ),
+          ],
+        ),
+
+        // 02 Espacio
+        Paso(
+          key: _llaves[1],
+          numero: '02',
+          titulo: 'Espacio y muebles',
+          subtitulo: 'Captura cada muro con su medida total en pulgadas y marca qué hay en cada punta. La app resta esquinas, torres y huecos.',
+          pie: [
+            ('Largo de gabinetes', pulgadas(cot.piesLineales * 12)),
+            ('Inferiores', pulgadas(p.piesInferiores(m) * 12)),
+            ('Muros', '${p.muros.length}'),
+            ('Módulos', numero(modulos)),
+          ],
+          hijos: [
+            if (p.muros.isEmpty) ...[
+              const Subtitulo('¿Qué forma tiene?', ayuda: 'Crea los muros con los estándares; luego solo pon las medidas.'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (f, t) in const [('lineal', 'Lineal (1 muro)'), ('L', 'En L (2 muros)'), ('U', 'En U (3 muros)')])
+                    ActionChip(
+                      avatar: const Icon(Icons.straighten, size: 18, color: cVerde),
+                      label: Text(t),
+                      backgroundColor: cLimaSuave,
+                      side: const BorderSide(color: Color(0xFFC9DE8F)),
+                      onPressed: () => _forma(f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
+            for (var i = 0; i < p.muros.length; i++) _muroTile(i, cot),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Agregar muro'),
+                onPressed: () async {
+                  final letra = String.fromCharCode(65 + p.muros.length % 26);
+                  final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra', altoSuperior: 36), p.acabado, rapido: p.rapido);
+                  if (r != null) _cambio(() => p.muros.add(r));
+                },
+              ),
+            ),
+            const Subtitulo(
+              'Isla, torres, clósets y muebles sueltos',
+              ayuda: 'Lo que no va en un muro. Las cajas a medida sirven para clósets, alacenas y muebles de TV.',
+            ),
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorderItem: (a, b) => _cambio(() => p.tramos.insert(b, p.tramos.removeAt(a))),
+              children: [for (var i = 0; i < p.tramos.length; i++) _tramoTile(i, cot)],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ActionChip(
+                  avatar: Icon(_icono(TipoTramo.isla), size: 18, color: cVerde),
+                  label: const Text('Isla o barra'),
+                  backgroundColor: cLimaSuave,
+                  side: const BorderSide(color: Color(0xFFC9DE8F)),
+                  onPressed: () => _agregar(TipoTramo.isla),
+                ),
+                ActionChip(
+                  avatar: Icon(_icono(TipoTramo.repisa), size: 18, color: cVerde),
+                  label: const Text('Ménsulas o repisas'),
+                  backgroundColor: cLimaSuave,
+                  side: const BorderSide(color: Color(0xFFC9DE8F)),
+                  onPressed: _agregarRepisa,
+                ),
+                for (final c in _cajas)
+                  ActionChip(
+                    avatar: Icon(c.$2, size: 18, color: cVerde),
+                    label: Text(c.$1),
+                    backgroundColor: cLimaSuave,
+                    side: const BorderSide(color: Color(0xFFC9DE8F)),
+                    onPressed: () => _agregarCaja(c),
+                  ),
+                if (!p.rapido)
+                  for (final t in TipoTramo.values.where((t) => t != TipoTramo.isla && t != TipoTramo.repisa))
+                    ActionChip(
+                      avatar: Icon(_icono(t), size: 18, color: cVerde),
+                      label: Text(t.titulo),
+                      backgroundColor: const Color(0xFFFAFAF7),
+                      side: const BorderSide(color: cBorde),
+                      onPressed: () => _agregar(t),
+                    ),
+              ],
+            ),
+          ],
+        ),
+
+        // 03 Gabinetería
+        Paso(
+          key: _llaves[2],
+          numero: '03',
+          titulo: 'Gabinetería',
+          subtitulo: 'Frentes, herrajes y complementos de los muebles.',
+          pie: [
+            ('Precio de muebles', dinero(cot.precioMuebles)),
+            ('Costo', dinero(cot.costo)),
+            if (!p.cadena.esCosto) ('Factor', '× ${cot.precio.factor.toStringAsFixed(2)}'),
+          ],
+          hijos: [
+            Subtitulo(acabadoSup == null ? 'Frentes de todo el proyecto' : 'Frentes de inferiores, torres e isla'),
+            AcabadoEditor(modelo: m, acabado: p.acabado, onChanged: (a) => _cambio(() => p.acabado = a)),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Incluir instalación, traslado y viáticos'),
-              value: p.incluirInstalacion,
-              onChanged: (v) => _cambio(() => p.incluirInstalacion = v),
+              title: const Text('Superiores con otro acabado', style: TextStyle(fontWeight: FontWeight.w700)),
+              value: acabadoSup != null,
+              onChanged: (v) => _cambio(() => _ponerSuperiores(v ? p.acabado.copia() : null)),
             ),
+            if (acabadoSup != null) AcabadoEditor(modelo: m, acabado: acabadoSup, onChanged: (a) => _cambio(() => _ponerSuperiores(a))),
+            const SizedBox(height: 6),
+            const Subtitulo('Herrajes'),
+            dos(
+              desplegable<String>(
+                cierreMixto ? 'Sistema de cierre (hay muros distintos)' : 'Sistema de cierre',
+                cierre,
+                const {'Estándar': 'Cierre sencillo', 'Lento': 'Cierre lento', 'Ninguno': 'Sin cierre'},
+                (v) => _cambio(() {
+                  for (final x in p.muros) {
+                    x.cierre = v;
+                  }
+                  for (final t in p.tramos.where(_llevaCierre)) {
+                    t.cierre = v;
+                  }
+                }),
+              ),
+              p.rapido
+                  ? const SizedBox.shrink()
+                  : desplegable<String>('Bisagras', p.sistemaBisagras, {
+                      'Estándar': 'Estándar',
+                      'BLUM': 'BLUM',
+                      'Ninguna': 'Ninguna',
+                    }, (v) => _cambio(() => p.sistemaBisagras = v)),
+            ),
+            const SizedBox(height: 6),
+            const Subtitulo('Complementos de gabinetería', ayuda: 'Se cobran como muebles (costo × margen).'),
+            if (p.rapido)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Zoclo de aluminio bajo inferiores e isla'),
+                subtitle: const Text('Ajustes, vistas y costados se agregan solos en cada muro.'),
+                value: p.zocloAuto,
+                onChanged: (v) => _cambio(() => p.zocloAuto = v),
+              )
+            else
+              ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'carpinteria'}),
           ],
         ),
-      ]),
-      _seccion('Paquete de inicio (opcional)', [
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final k in paquetes(m))
-            Tooltip(
-              message: k.descripcion,
-              child: ChoiceChip(
-                label: Text(k.nombre),
-                selected: p.paquete == k.id,
-                onSelected: (_) => _cambio(() => aplicarPaquete(m, p, k)),
+
+        // 04 Cubierta
+        Paso(
+          key: _llaves[3],
+          numero: '04',
+          titulo: 'Cubierta',
+          subtitulo: 'Se cobra a precio de lista, aparte de los muebles.',
+          pie: [('Venta de cubierta', dinero(cot.precioCubierta))],
+          hijos: [
+            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'cubierta'}),
+          ],
+        ),
+
+        // 05 Extras
+        Paso(
+          key: _llaves[4],
+          numero: '05',
+          titulo: 'Extras y accesorios',
+          subtitulo: 'PVC, acero, lambrín, iluminación, campanas, tarjas y llaves.',
+          pie: [
+            ('Extras', dinero(cot.precioExtrasLista)),
+            if (p.accesorios.isNotEmpty) ('Accesorios', dinero(p.accesorios.fold(0.0, (a, x) => a + x.precio * x.cant))),
+          ],
+          hijos: [
+            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'lista'}),
+            const Subtitulo('Accesorios', ayuda: 'Campana, parrilla, tarja o llave a precio de lista.'),
+            for (var i = 0; i < p.accesorios.length; i++)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${p.accesorios[i].tipo} ${p.accesorios[i].modelo}'),
+                subtitle: Text('${numero(p.accesorios[i].cant)} × ${dinero(p.accesorios[i].precio)}'),
+                trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => _cambio(() => p.accesorios.removeAt(i))),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Agregar accesorio'),
+                onPressed: () async {
+                  final a = await showDialog<int>(
+                    context: context,
+                    builder: (_) => SimpleDialog(
+                      title: const Text('Accesorio'),
+                      children: [
+                        for (var i = 0; i < m.accesoriosVenta.length; i++)
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(context, i),
+                            child: Text('${m.accesoriosVenta[i].tipo} ${m.accesoriosVenta[i].modelo} — ${dinero(m.accesoriosVenta[i].precio)}'),
+                          ),
+                      ],
+                    ),
+                  );
+                  if (a != null) {
+                    final x = m.accesoriosVenta[a];
+                    _cambio(() => p.accesorios.add(AccesorioElegido(x.tipo, x.modelo, x.precio)));
+                  }
+                },
               ),
             ),
-        ]),
-        const SizedBox(height: 6),
-        Text('Aplica acabado, cierre de bisagras, cubierta y zoclo. Después puedes cambiar cualquier cosa.',
-            style: Theme.of(context).textTheme.bodySmall),
-      ]),
-      _seccion('Acabado del proyecto', [
-        AcabadoEditor(modelo: m, acabado: p.acabado, onChanged: (a) => _cambio(() => p.acabado = a)),
-      ]),
-      _seccion('Muros', [
-        if (p.muros.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Captura cada muro con su medida total y marca qué hay en cada punta. La app resta esquinas, torres y huecos.'),
-          ),
-        for (var i = 0; i < p.muros.length; i++) _muroTile(i, cot),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Agregar muro'),
-            onPressed: () async {
-              final letra = String.fromCharCode(65 + p.muros.length % 26);
-              final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra'), p.acabado);
-              if (r != null) _cambio(() => p.muros.add(r));
-            },
-          ),
-        ),
-      ]),
-      _seccion('Isla y piezas sueltas', [
-        if (p.tramos.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Isla, torres que no van en un muro, paneles y piezas del catálogo. '
-                'También puedes capturar tramos netos si lo prefieres.'),
-          ),
-        ReorderableListView(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          buildDefaultDragHandles: false,
-          onReorderItem: (a, b) => _cambio(() => p.tramos.insert(b, p.tramos.removeAt(a))),
-          children: [
-            for (var i = 0; i < p.tramos.length; i++) _tramoTile(i, cot),
           ],
         ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in TipoTramo.values)
-            ActionChip(avatar: Icon(_icono(t), size: 18), label: Text(t.titulo), onPressed: () => _agregar(t)),
-        ]),
-      ]),
-      _seccion('Cubierta y complementos', [
-        ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio),
-      ]),
-      _seccion('Accesorios (precio de lista)', [
-        for (var i = 0; i < p.accesorios.length; i++)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('${p.accesorios[i].tipo} ${p.accesorios[i].modelo}'),
-            subtitle: Text('${numero(p.accesorios[i].cant)} × ${dinero(p.accesorios[i].precio)}'),
-            trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _cambio(() => p.accesorios.removeAt(i))),
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            icon: const Icon(Icons.add),
-            label: const Text('Agregar campana, parrilla, tarja o llave'),
-            onPressed: () async {
-              final a = await showDialog<int>(
-                context: context,
-                builder: (_) => SimpleDialog(
-                  title: const Text('Accesorio'),
-                  children: [
-                    for (var i = 0; i < m.accesoriosVenta.length; i++)
-                      SimpleDialogOption(
-                        onPressed: () => Navigator.pop(context, i),
-                        child: Text('${m.accesoriosVenta[i].tipo} ${m.accesoriosVenta[i].modelo} — ${dinero(m.accesoriosVenta[i].precio)}'),
-                      ),
-                  ],
-                ),
-              );
-              if (a != null) {
-                final x = m.accesoriosVenta[a];
-                _cambio(() => p.accesorios.add(AccesorioElegido(x.tipo, x.modelo, x.precio)));
-              }
-            },
-          ),
-        ),
-      ]),
-      const SizedBox(height: 24),
-    ]);
+      ],
+    );
+  }
+
+  /// Aplica (o quita) un acabado propio a todos los superiores.
+  void _ponerSuperiores(Acabado? a) {
+    for (final x in p.muros) {
+      x.acabadoSuperior = a?.copia();
+    }
+    for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) {
+      t.acabado = a?.copia();
+    }
   }
 
   Widget _muroTile(int i, Cotizacion cot) {
@@ -283,35 +695,46 @@ class _ProyectoPageState extends State<ProyectoPage> {
     return Card(
       child: InkWell(
         onTap: () async {
-          final r = await editarMuro(context, m, x, p.acabado);
+          final r = await editarMuro(context, m, x, p.acabado, rapido: p.rapido);
           if (r != null) _cambio(() => p.muros[i] = r);
         },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 6, 4, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const Icon(Icons.straighten),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(x.nombre, style: Theme.of(context).textTheme.titleMedium),
-                  Text('${piesPulgadas(x.largo)} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
-                ]),
-              ),
-              PopupMenuButton<String>(
-                onSelected: (v) => _cambio(() {
-                  if (v == 'borrar') p.muros.removeAt(i);
-                  if (v == 'duplicar') p.muros.insert(i + 1, Muro.fromJson(x.toJson())..nombre = '${x.nombre} (copia)');
-                }),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
-                  PopupMenuItem(value: 'borrar', child: Text('Borrar')),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.straighten),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(x.nombre, style: Theme.of(context).textTheme.titleMedium),
+                        Text('${pulgadas(x.largo)} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) => _cambio(() {
+                      if (v == 'borrar') p.muros.removeAt(i);
+                      if (v == 'duplicar') p.muros.insert(i + 1, Muro.fromJson(x.toJson())..nombre = '${x.nombre} (copia)');
+                    }),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
+                      PopupMenuItem(value: 'borrar', child: Text('Borrar')),
+                    ],
+                  ),
                 ],
               ),
-            ]),
-            const SizedBox(height: 6),
-            Padding(padding: const EdgeInsets.only(right: 10), child: CintaMuro(modelo: m, muro: x)),
-          ]),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: CintaMuro(modelo: m, muro: x),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -326,16 +749,28 @@ class _ProyectoPageState extends State<ProyectoPage> {
     switch (t.tipo) {
       case TipoTramo.inferior:
       case TipoTramo.isla:
-        detalle = '${piesPulgadas(t.largoPulg)} · fondo ${numero(t.fondo)}"'
+        detalle =
+            '${pulgadas(t.largoPulg)} · fondo ${numero(t.fondo)}"'
             '${t.tarja > 0 ? ' · tarja ${t.tarja}"' : ''}${t.cajoneras > 0 ? ' · ${t.cajoneras} cajonera(s)' : ''}';
       case TipoTramo.superior:
-        detalle = '${piesPulgadas(t.largoPulg)} · alto ${numero(t.alto)}" · fondo ${numero(t.fondo)}"';
+        detalle = '${pulgadas(t.largoPulg)} · alto ${numero(t.alto)}" · fondo ${numero(t.fondo)}"';
       case TipoTramo.torre:
       case TipoTramo.pieza:
         detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.codigo ?? '?'}';
       case TipoTramo.panel:
         detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.codigo ?? '?'} ${numero(t.largoPulg)}" × ${numero(t.alto)}"';
+      case TipoTramo.repisa:
+        detalle =
+            textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula) +
+            (t.soportes && !t.esMensula ? ' · con soportes L' : '');
+      case TipoTramo.especial:
+        detalle =
+            '${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}" × ${numero(t.fondo)}" · '
+            '${t.puertas} puerta(s)${t.cajoneras > 0 ? ' · ${t.cajoneras} cajón(es)' : ''} · ${t.entrepanos} entrepaño(s)';
+      case TipoTramo.complemento:
+        detalle = '${numero(t.cant)} × ${m.porClave[t.clave]?.descripcion ?? '?'} ${numero(t.largoPulg)}" × ${numero(t.alto)}"';
     }
+    if ((t.tipo == TipoTramo.torre || t.tipo == TipoTramo.pieza) && t.frente == 'Ninguna') detalle += ' · abierta';
     if (t.acabado != null) detalle += ' · ${t.acabado!.color}';
     return Card(
       key: ValueKey('tramo$i${t.nombre}'),
@@ -353,32 +788,76 @@ class _ProyectoPageState extends State<ProyectoPage> {
             if (v == 'borrar') p.tramos.removeAt(i);
             if (v == 'duplicar') p.tramos.insert(i + 1, Tramo.fromJson(t.toJson())..nombre = '${t.nombre} (copia)');
           }),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
-            PopupMenuItem(value: 'borrar', child: Text('Borrar')),
-          ],
+          itemBuilder: (_) => const [PopupMenuItem(value: 'duplicar', child: Text('Duplicar')), PopupMenuItem(value: 'borrar', child: Text('Borrar'))],
         ),
       ),
     );
   }
 
   IconData _icono(TipoTramo t) => switch (t) {
-        TipoTramo.inferior => Icons.kitchen_outlined,
-        TipoTramo.superior => Icons.view_agenda_outlined,
-        TipoTramo.isla => Icons.table_restaurant_outlined,
-        TipoTramo.torre => Icons.door_sliding_outlined,
-        TipoTramo.panel => Icons.crop_portrait,
-        TipoTramo.pieza => Icons.widgets_outlined,
-      };
+    TipoTramo.inferior => Icons.kitchen_outlined,
+    TipoTramo.superior => Icons.view_agenda_outlined,
+    TipoTramo.isla => Icons.table_restaurant_outlined,
+    TipoTramo.torre => Icons.door_sliding_outlined,
+    TipoTramo.panel => Icons.crop_portrait,
+    TipoTramo.pieza => Icons.widgets_outlined,
+    TipoTramo.especial => Icons.architecture_outlined,
+    TipoTramo.complemento => Icons.straighten_outlined,
+    TipoTramo.repisa => Icons.shelves,
+  };
+}
 
-  Widget _seccion(String titulo, List<Widget> hijos) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(titulo, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 10),
-            ...hijos,
-          ]),
+/// Desglose completo: qué compone el precio, cadena comercial, conceptos y módulos.
+class DesglosePage extends StatefulWidget {
+  final Repositorio repo;
+  final Proyecto proyecto;
+  const DesglosePage({super.key, required this.repo, required this.proyecto});
+  @override
+  State<DesglosePage> createState() => _DesglosePageState();
+}
+
+class _DesglosePageState extends State<DesglosePage> {
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.repo.modelo;
+    final p = widget.proyecto;
+    final cot = Cotizacion.calcular(m, p);
+    return Scaffold(
+      appBar: barraHomeStyle(context, atras: true),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 48),
+            children: [
+              const Text(
+                'TRAZABILIDAD DEL CÁLCULO',
+                style: TextStyle(color: cVerde, fontWeight: FontWeight.w800, fontSize: 12.5, letterSpacing: 1.2),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Desglose y ajustes · ${p.nombre.isEmpty ? 'Nueva cotización' : p.nombre}',
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: cCarbon, height: 1.1),
+              ),
+              const SizedBox(height: 16),
+              Paso(
+                numero: '\$',
+                titulo: 'Qué compone el precio',
+                subtitulo: 'De mayor a menor, antes de IVA.',
+                hijos: [ComposicionPrecio(cot: cot)],
+              ),
+              ResultadoView(
+                modelo: m,
+                cot: cot,
+                onCambio: () {
+                  setState(() {});
+                  widget.repo.guardar(p);
+                },
+              ),
+            ],
+          ),
         ),
-      );
+      ),
+    );
+  }
 }

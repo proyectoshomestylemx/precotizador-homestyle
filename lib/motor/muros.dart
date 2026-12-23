@@ -3,38 +3,105 @@ import 'calculo.dart';
 import 'tramos.dart';
 
 /// Qué hay en una punta del muro.
-enum TipoPunta { nada, esquinero, esquinaOtroMuro, torre, hueco }
+enum TipoPunta { nada, esquinero, esquinaOtroMuro, torre, hueco, libre }
 
 extension TipoPuntaTexto on TipoPunta {
   String get titulo => switch (this) {
-        TipoPunta.nada => 'Nada (pared)',
-        TipoPunta.esquinero => 'Esquinero 36″ × 36″ (se cobra aquí)',
-        TipoPunta.esquinaOtroMuro => 'Esquina ya cobrada en otro muro',
-        TipoPunta.torre => 'Torre',
-        TipoPunta.hueco => 'Hueco (refri, estufa libre)',
-      };
+    TipoPunta.nada => 'Pared',
+    TipoPunta.esquinero => 'Esquina: el esquinero va aquí',
+    TipoPunta.esquinaOtroMuro => 'Esquina: el esquinero va en el otro muro',
+    TipoPunta.torre => 'Torre o alacena',
+    TipoPunta.hueco => 'Refri o hueco',
+    TipoPunta.libre => 'Termina sin pared (lado visible)',
+  };
 }
+
+/// Esquineros inferiores que se han usado (censo): en L de 36″ o ciego de 45″.
+const esquinerosEstandar = {'ER36': 'Esquinero en L de 36″', 'BC45PA': 'Esquinero ciego de 45″'};
 
 class Punta {
   TipoPunta tipo;
-  int clave; // torre del catálogo
-  double ancho; // hueco, pulgadas
-  Punta({this.tipo = TipoPunta.nada, this.clave = 0, this.ancho = 36});
-  Map<String, dynamic> toJson() => {'tipo': tipo.name, 'clave': clave, 'ancho': ancho};
+  int clave; // torre del catálogo (0 = torre a medida)
+  double ancho; // hueco o torre a medida, pulgadas
+  double alto; // torre a medida
+  double fondo; // torre a medida
+  String codigo; // esquinero
+  bool refri; // hueco de refri: costados y superior encima
+  Punta({this.tipo = TipoPunta.nada, this.clave = 0, this.ancho = 36, this.alto = 84, this.fondo = 24, this.codigo = 'ER36', this.refri = true});
+  Map<String, dynamic> toJson() => {'tipo': tipo.name, 'clave': clave, 'ancho': ancho, 'alto': alto, 'fondo': fondo, 'codigo': codigo, 'refri': refri};
   factory Punta.fromJson(Map<String, dynamic>? j) => j == null
       ? Punta()
       : Punta(
           tipo: TipoPunta.values.firstWhere((x) => x.name == j['tipo'], orElse: () => TipoPunta.nada),
           clave: (j['clave'] as num?)?.toInt() ?? 0,
           ancho: (j['ancho'] as num?)?.toDouble() ?? 36,
+          alto: (j['alto'] as num?)?.toDouble() ?? 84,
+          fondo: (j['fondo'] as num?)?.toDouble() ?? 24,
+          codigo: j['codigo'] ?? 'ER36',
+          refri: j['refri'] ?? false,
         );
+
+  /// Pulgadas que ocupa el esquinero en el muro donde se cobra (36 o 45).
+  double get anchoEsquinero => double.tryParse(RegExp(r'\d+').firstMatch(codigo)?.group(0) ?? '') ?? 36;
+}
+
+/// Ménsulas o repisas colocadas en un muro.
+class RepisaMuro {
+  String tipo; // mensula (flotante gruesa) o repisa (tablero de ¾″)
+  double ancho; // largo de cada una, pulgadas
+  double fondo;
+  double espesor; // solo ménsula
+  int cant; // niveles, una arriba de otra
+  bool soportes; // repisa con soportes L
+  bool enLugarDeSuperiores; // ocupa ese ancho del muro y ahí no van gabinetes de arriba
+  Acabado? acabado; // null = acabado del proyecto
+  RepisaMuro({
+    this.tipo = 'mensula',
+    this.ancho = 36,
+    this.fondo = 12,
+    this.espesor = 3,
+    this.cant = 2,
+    this.soportes = true,
+    this.enLugarDeSuperiores = true,
+    this.acabado,
+  });
+  bool get esMensula => tipo == 'mensula';
+
+  Map<String, dynamic> toJson() => {
+    'tipo': tipo,
+    'ancho': ancho,
+    'fondo': fondo,
+    'espesor': espesor,
+    'cant': cant,
+    'soportes': soportes,
+    'enLugarDeSuperiores': enLugarDeSuperiores,
+    'acabado': acabado?.toJson(),
+  };
+  factory RepisaMuro.fromJson(Map<String, dynamic> j) => RepisaMuro(
+    tipo: j['tipo'] ?? 'mensula',
+    ancho: (j['ancho'] as num?)?.toDouble() ?? 36,
+    fondo: (j['fondo'] as num?)?.toDouble() ?? 12,
+    espesor: (j['espesor'] as num?)?.toDouble() ?? 3,
+    cant: (j['cant'] as num?)?.toInt() ?? 1,
+    soportes: j['soportes'] ?? true,
+    enLugarDeSuperiores: j['enLugarDeSuperiores'] ?? true,
+    acabado: j['acabado'] == null ? null : Acabado.fromJson(j['acabado']),
+  );
+
+  /// "2 ménsulas de 36″ × 12″, grosor 3″".
+  String get texto => textoRepisa(mensula: esMensula, cant: cant.toDouble(), largo: ancho, fondo: fondo, grosor: espesor);
+}
+
+String textoRepisa({required bool mensula, required double cant, required double largo, required double fondo, required double grosor}) {
+  final n = mensula ? 'ménsula' : 'repisa';
+  return '${_n(cant)} $n${cant == 1 ? '' : 's'} de ${_n(largo)}″ × ${_n(fondo)}″${mensula ? ', grosor ${_n(grosor)}″' : ''}';
 }
 
 /// Un tramo de color en la cinta del muro.
 class Segmento {
   final String nombre;
   final double ancho;
-  final String clase; // inferior, superior, esquinero, esquina, torre, hueco, libre
+  final String clase; // inferior, superior, esquinero, esquina, torre, hueco, repisa, libre
   const Segmento(this.nombre, this.ancho, this.clase);
 }
 
@@ -45,6 +112,7 @@ class Muro {
   Punta izquierda;
   Punta derecha;
   bool inferiores;
+  double fondoInferior;
   int tarja;
   int cajoneras;
   double huecoInferior; // estufa u otro hueco en medio, solo abajo
@@ -54,6 +122,18 @@ class Muro {
   double sinSuperior; // pulgadas sin superiores (repisa, campana, ventana)
   String cierre;
   Acabado? acabadoSuperior; // null = acabado del proyecto
+  bool vistaTecho; // vista de 4″ arriba de los superiores (hasta el plafón)
+  bool esquineroSuperior; // superior de esquina EW24 (ocupa 24″ en cada muro)
+  bool ajustesAuto; // un ajuste de 3″ en cada punta contra pared
+  // Estándares del censo de proyectos.
+  bool tarjaAntifugas; // SBA
+  double anchoCajonera;
+  int cajones;
+  bool puertaAlta; // bases de puerta alta
+  String estufa; // ninguna, piso (hueco sin mueble) o parrilla (base BP)
+  double anchoEstufa;
+  bool costadosAuto; // costados de refri y de lados visibles
+  List<RepisaMuro> repisas; // ménsulas y repisas de este muro
 
   Muro({
     this.nombre = 'Muro',
@@ -61,6 +141,7 @@ class Muro {
     Punta? izquierda,
     Punta? derecha,
     this.inferiores = true,
+    this.fondoInferior = 24,
     this.tarja = 0,
     this.cajoneras = 0,
     this.huecoInferior = 0,
@@ -70,107 +151,322 @@ class Muro {
     this.sinSuperior = 0,
     this.cierre = 'Estándar',
     this.acabadoSuperior,
-  })  : izquierda = izquierda ?? Punta(),
-        derecha = derecha ?? Punta();
+    this.vistaTecho = true,
+    this.esquineroSuperior = true,
+    this.ajustesAuto = true,
+    this.tarjaAntifugas = true,
+    this.anchoCajonera = 21,
+    this.cajones = 3,
+    this.puertaAlta = true,
+    this.estufa = 'ninguna',
+    this.anchoEstufa = 30,
+    this.costadosAuto = true,
+    List<RepisaMuro>? repisas,
+  }) : repisas = repisas ?? [],
+       izquierda = izquierda ?? Punta(),
+       derecha = derecha ?? Punta();
 
   Map<String, dynamic> toJson() => {
-        'nombre': nombre,
-        'largo': largo,
-        'izquierda': izquierda.toJson(),
-        'derecha': derecha.toJson(),
-        'inferiores': inferiores,
-        'tarja': tarja,
-        'cajoneras': cajoneras,
-        'huecoInferior': huecoInferior,
-        'superiores': superiores,
-        'altoSuperior': altoSuperior,
-        'fondoSuperior': fondoSuperior,
-        'sinSuperior': sinSuperior,
-        'cierre': cierre,
-        'acabadoSuperior': acabadoSuperior?.toJson(),
-      };
+    'nombre': nombre,
+    'largo': largo,
+    'izquierda': izquierda.toJson(),
+    'derecha': derecha.toJson(),
+    'inferiores': inferiores,
+    'fondoInferior': fondoInferior,
+    'tarja': tarja,
+    'cajoneras': cajoneras,
+    'huecoInferior': huecoInferior,
+    'superiores': superiores,
+    'altoSuperior': altoSuperior,
+    'fondoSuperior': fondoSuperior,
+    'sinSuperior': sinSuperior,
+    'cierre': cierre,
+    'acabadoSuperior': acabadoSuperior?.toJson(),
+    'vistaTecho': vistaTecho,
+    'esquineroSuperior': esquineroSuperior,
+    'ajustesAuto': ajustesAuto,
+    'tarjaAntifugas': tarjaAntifugas,
+    'anchoCajonera': anchoCajonera,
+    'cajones': cajones,
+    'puertaAlta': puertaAlta,
+    'estufa': estufa,
+    'anchoEstufa': anchoEstufa,
+    'costadosAuto': costadosAuto,
+    'repisas': repisas.map((x) => x.toJson()).toList(),
+  };
 
   factory Muro.fromJson(Map<String, dynamic> j) => Muro(
-        nombre: j['nombre'] ?? 'Muro',
-        largo: (j['largo'] as num?)?.toDouble() ?? 0,
-        izquierda: Punta.fromJson(j['izquierda']),
-        derecha: Punta.fromJson(j['derecha']),
-        inferiores: j['inferiores'] ?? true,
-        tarja: (j['tarja'] as num?)?.toInt() ?? 0,
-        cajoneras: (j['cajoneras'] as num?)?.toInt() ?? 0,
-        huecoInferior: (j['huecoInferior'] as num?)?.toDouble() ?? 0,
-        superiores: j['superiores'] ?? true,
-        altoSuperior: (j['altoSuperior'] as num?)?.toDouble() ?? 30,
-        fondoSuperior: (j['fondoSuperior'] as num?)?.toDouble() ?? 12,
-        sinSuperior: (j['sinSuperior'] as num?)?.toDouble() ?? 0,
-        cierre: j['cierre'] ?? 'Estándar',
-        acabadoSuperior: j['acabadoSuperior'] == null ? null : Acabado.fromJson(j['acabadoSuperior']),
-      );
+    nombre: j['nombre'] ?? 'Muro',
+    largo: (j['largo'] as num?)?.toDouble() ?? 0,
+    izquierda: Punta.fromJson(j['izquierda']),
+    derecha: Punta.fromJson(j['derecha']),
+    inferiores: j['inferiores'] ?? true,
+    fondoInferior: (j['fondoInferior'] as num?)?.toDouble() ?? 24,
+    tarja: (j['tarja'] as num?)?.toInt() ?? 0,
+    cajoneras: (j['cajoneras'] as num?)?.toInt() ?? 0,
+    huecoInferior: (j['huecoInferior'] as num?)?.toDouble() ?? 0,
+    superiores: j['superiores'] ?? true,
+    altoSuperior: (j['altoSuperior'] as num?)?.toDouble() ?? 30,
+    fondoSuperior: (j['fondoSuperior'] as num?)?.toDouble() ?? 12,
+    sinSuperior: (j['sinSuperior'] as num?)?.toDouble() ?? 0,
+    cierre: j['cierre'] ?? 'Estándar',
+    acabadoSuperior: j['acabadoSuperior'] == null ? null : Acabado.fromJson(j['acabadoSuperior']),
+    // Proyectos guardados antes de los complementos automáticos no los traen.
+    vistaTecho: j['vistaTecho'] ?? false,
+    esquineroSuperior: j['esquineroSuperior'] ?? false,
+    ajustesAuto: j['ajustesAuto'] ?? false,
+    // Antes de los estándares del censo: SB, DR18C3, bases de cajón y puerta, sin costados.
+    tarjaAntifugas: j['tarjaAntifugas'] ?? false,
+    anchoCajonera: (j['anchoCajonera'] as num?)?.toDouble() ?? 18,
+    cajones: (j['cajones'] as num?)?.toInt() ?? 3,
+    puertaAlta: j['puertaAlta'] ?? false,
+    estufa: j['estufa'] ?? 'ninguna',
+    anchoEstufa: (j['anchoEstufa'] as num?)?.toDouble() ?? 30,
+    costadosAuto: j['costadosAuto'] ?? false,
+    repisas: ((j['repisas'] ?? []) as List).map((e) => RepisaMuro.fromJson(e)).toList(),
+  );
 
   static const double esquina = 36;
+  static const double esquinaSuperior = 24;
+  static const int claveZoclo = 338;
+  static const int claveAjuste = 340;
+  static const int claveVista = 341;
 
   List<Punta> get puntas => [izquierda, derecha];
   int get esquineros => puntas.where((p) => p.tipo == TipoPunta.esquinero).length;
 
+  /// Superior de esquina del catálogo (EW24 con el alto de los superiores), si aplica.
+  Pieza? esquineroArriba(Modelo m) {
+    if (!esquineroSuperior || !superiores || fondoSuperior != 12) return null;
+    for (final p in m.catalogo) {
+      if (p.codigo.startsWith('EW24') && p.alto == altoSuperior) return p;
+    }
+    return null;
+  }
+
   double anchoPunta(Modelo m, Punta p, {required bool abajo}) => switch (p.tipo) {
-        TipoPunta.nada => 0,
-        TipoPunta.esquinero || TipoPunta.esquinaOtroMuro => esquina,
-        TipoPunta.torre => m.porClave[p.clave]?.ancho ?? 36,
-        TipoPunta.hueco => abajo ? p.ancho : 0,
+    TipoPunta.nada || TipoPunta.libre => 0,
+    TipoPunta.esquinero => (!abajo && esquineroArriba(m) != null) ? esquinaSuperior : p.anchoEsquinero,
+    TipoPunta.esquinaOtroMuro => (!abajo && esquineroArriba(m) != null) ? esquinaSuperior : esquina,
+    TipoPunta.torre => p.clave > 0 ? (m.porClave[p.clave]?.ancho ?? 36) : p.ancho,
+    TipoPunta.hueco => abajo ? p.ancho : (p.refri && costadosAuto && superiores ? p.ancho : 0),
+  };
+
+  /// Largo de cubierta sobre este muro: de pared a pared, sin refri, torres ni estufa de piso.
+  /// En la esquina que se cobra en otro muro solo resta el fondo de la cubierta (25.5″).
+  double largoCubierta(Modelo m) {
+    if (!inferiores) return 0;
+    var l = largo - huecoEstufa - huecoInferior;
+    for (final p in puntas) {
+      l -= switch (p.tipo) {
+        TipoPunta.torre || TipoPunta.hueco => anchoPunta(m, p, abajo: true),
+        TipoPunta.esquinaOtroMuro => 25.5,
+        _ => 0,
       };
+    }
+    return l > 0 ? l : 0;
+  }
+
+  /// Hueco de estufa de piso (sin mueble).
+  double get huecoEstufa => estufa == 'piso' ? anchoEstufa : 0;
 
   /// Pulgadas de gabinetes inferiores normales (sin esquinero).
-  double netoInferior(Modelo m) => inferiores
-      ? largo - anchoPunta(m, izquierda, abajo: true) - anchoPunta(m, derecha, abajo: true) - huecoInferior
-      : 0;
+  double netoInferior(Modelo m) =>
+      inferiores ? largo - anchoPunta(m, izquierda, abajo: true) - anchoPunta(m, derecha, abajo: true) - huecoInferior - huecoEstufa : 0;
 
-  double netoSuperior(Modelo m) => superiores
-      ? largo - anchoPunta(m, izquierda, abajo: false) - anchoPunta(m, derecha, abajo: false) - sinSuperior
-      : 0;
+  /// Pulgadas del muro donde van ménsulas o repisas en lugar de superiores.
+  double get anchoRepisas => repisas.where((x) => x.enLugarDeSuperiores && x.cant > 0).fold(0.0, (a, x) => a + x.ancho);
+
+  /// Lo que queda arriba entre las dos puntas.
+  double libreArriba(Modelo m) => largo - anchoPunta(m, izquierda, abajo: false) - anchoPunta(m, derecha, abajo: false);
+
+  double netoSuperior(Modelo m) => superiores ? libreArriba(m) - sinSuperior - anchoRepisas : 0;
 
   /// Tramos que la app costea con el motor del Excel.
   List<Tramo> tramos(Modelo m) {
     final out = <Tramo>[];
     final ni = netoInferior(m);
     if (inferiores && (ni > 0 || esquineros > 0)) {
-      out.add(Tramo(
-        tipo: TipoTramo.inferior,
-        nombre: '$nombre · inferiores',
-        largoPulg: (ni > 0 ? ni : 0) + esquineros * esquina,
-        tarja: tarja,
-        cajoneras: cajoneras,
-        esquineros: esquineros,
-        cierre: cierre,
-      ));
+      out.add(
+        Tramo(
+          tipo: TipoTramo.inferior,
+          nombre: '$nombre · inferiores',
+          largoPulg: (ni > 0 ? ni : 0) + puntas.where((p) => p.tipo == TipoPunta.esquinero).fold(0.0, (a, p) => a + p.anchoEsquinero),
+          fondo: fondoInferior,
+          tarja: tarja,
+          cajoneras: cajoneras,
+          esquineros: esquineros,
+          cierre: cierre,
+          anchoCajonera: anchoCajonera,
+          cajones: cajones,
+          puertaAlta: puertaAlta,
+          tarjaAntifugas: tarjaAntifugas,
+          esquineroCodigo: puntas.firstWhere((p) => p.tipo == TipoPunta.esquinero, orElse: () => Punta()).codigo,
+          parrilla: estufa == 'parrilla' ? anchoEstufa.round() : 0,
+        ),
+      );
     }
     final ns = netoSuperior(m);
     if (superiores && ns > 0) {
-      out.add(Tramo(
-        tipo: TipoTramo.superior,
-        nombre: '$nombre · superiores',
-        largoPulg: ns,
-        alto: altoSuperior,
-        fondo: fondoSuperior,
-        cierre: cierre,
-        acabado: acabadoSuperior?.copia(),
-      ));
+      out.add(
+        Tramo(
+          tipo: TipoTramo.superior,
+          nombre: '$nombre · superiores',
+          largoPulg: ns,
+          alto: altoSuperior,
+          fondo: fondoSuperior,
+          cierre: cierre,
+          acabado: acabadoSuperior?.copia(),
+        ),
+      );
+    }
+    final ew = esquineroArriba(m);
+    if (ew != null && puntas.any((p) => p.tipo == TipoPunta.esquinero)) {
+      out.add(
+        Tramo(
+          tipo: TipoTramo.pieza,
+          nombre: '$nombre · esquinero superior',
+          clave: ew.clave,
+          cant: puntas.where((p) => p.tipo == TipoPunta.esquinero).length.toDouble(),
+          cierre: cierre,
+          acabado: acabadoSuperior?.copia(),
+        ),
+      );
+    }
+    // Complementos que el Excel casi siempre lleva.
+    final contraPared = puntas.where((p) => p.tipo == TipoPunta.nada || p.tipo == TipoPunta.hueco).length;
+    if (ajustesAuto && contraPared > 0) {
+      if (inferiores && ni > 0) {
+        out.add(
+          Tramo(tipo: TipoTramo.complemento, nombre: '$nombre · ajustes abajo', clave: claveAjuste, cant: contraPared.toDouble(), largoPulg: 3, alto: 30.5),
+        );
+      }
+      if (superiores && ns > 0) {
+        out.add(
+          Tramo(
+            tipo: TipoTramo.complemento,
+            nombre: '$nombre · ajustes arriba',
+            clave: claveAjuste,
+            cant: contraPared.toDouble(),
+            largoPulg: 3,
+            alto: altoSuperior,
+            acabado: acabadoSuperior?.copia(),
+          ),
+        );
+      }
+    }
+    if (vistaTecho && superiores && ns > 0) {
+      out.add(
+        Tramo(
+          tipo: TipoTramo.complemento,
+          nombre: '$nombre · vista al techo',
+          clave: claveVista,
+          cant: (ns / 96).ceilToDouble(),
+          largoPulg: 96,
+          alto: 4,
+          acabado: acabadoSuperior?.copia(),
+        ),
+      );
+    }
+    for (final (i, x) in repisas.indexed) {
+      if (x.cant <= 0 || x.ancho <= 0) continue;
+      out.add(
+        Tramo(
+          tipo: TipoTramo.repisa,
+          nombre: '$nombre · ${x.esMensula ? 'ménsulas' : 'repisas'}${repisas.length > 1 ? ' ${i + 1}' : ''}',
+          clave: x.esMensula ? claveMensula : claveRepisa,
+          cant: x.cant.toDouble(),
+          largoPulg: x.ancho,
+          fondo: x.fondo,
+          espesorMensula: x.espesor,
+          soportes: x.soportes,
+          acabado: x.acabado?.copia(),
+        ),
+      );
     }
     for (final (i, p) in puntas.indexed) {
+      final lado = i == 0 ? 'izquierda' : 'derecha';
       if (p.tipo == TipoPunta.torre && p.clave > 0) {
-        out.add(Tramo(tipo: TipoTramo.torre, nombre: '$nombre · torre ${i == 0 ? 'izquierda' : 'derecha'}', clave: p.clave, cierre: cierre));
+        out.add(Tramo(tipo: TipoTramo.torre, nombre: '$nombre · torre $lado', clave: p.clave, cierre: cierre));
+      } else if (p.tipo == TipoPunta.torre && p.ancho > 0) {
+        // Torre a medida (como en los proyectos reales): 2 puertas y entrepaños cada ~16″.
+        out.add(
+          Tramo(
+            tipo: TipoTramo.especial,
+            nombre: '$nombre · torre $lado',
+            tipoGab: 'T',
+            largoPulg: p.ancho,
+            alto: p.alto,
+            fondo: p.fondo,
+            puertas: p.ancho > 24 ? 2 : 1,
+            entrepanos: ((p.alto - 4) / 16).floor().clamp(1, 8),
+            cierre: cierre,
+          ),
+        );
+      }
+      if (!costadosAuto) continue;
+      final pa = m.catalogo.where((x) => x.codigo.trim() == 'PA2C').firstOrNull;
+      if (pa == null) continue;
+      if (p.tipo == TipoPunta.hueco && p.refri) {
+        // Refri: un costado a cada lado, del piso hasta arriba de los superiores, y un superior encima.
+        final altoCostado = superiores ? 54 + altoSuperior : 84.0;
+        out.add(Tramo(tipo: TipoTramo.panel, nombre: '$nombre · costados de refri', clave: pa.clave, cant: 2, largoPulg: 25, alto: altoCostado));
+        if (superiores) {
+          final w = m.catalogo.where((x) => x.codigo.trim() == 'W${p.ancho.round()}x18D24').firstOrNull;
+          if (w != null) {
+            out.add(Tramo(tipo: TipoTramo.pieza, nombre: '$nombre · superior de refri', clave: w.clave, cierre: cierre, acabado: acabadoSuperior?.copia()));
+          }
+        }
+      }
+      if (p.tipo == TipoPunta.libre) {
+        if (inferiores && ni > 0) {
+          out.add(Tramo(tipo: TipoTramo.panel, nombre: '$nombre · costado $lado abajo', clave: pa.clave, largoPulg: fondoInferior + 1, alto: 34.5));
+        }
+        if (superiores && ns > 0) {
+          out.add(
+            Tramo(
+              tipo: TipoTramo.panel,
+              nombre: '$nombre · costado $lado arriba',
+              clave: pa.clave,
+              largoPulg: fondoSuperior + 1,
+              alto: altoSuperior,
+              acabado: acabadoSuperior?.copia(),
+            ),
+          );
+        }
       }
     }
     return out;
   }
 
+  /// Estándares que se usaron en este muro, en palabras simples (para el resumen y el PDF interno).
+  List<String> estandares(Modelo m) => [
+    for (final p in puntas.where((p) => p.tipo == TipoPunta.esquinero)) esquinerosEstandar[p.codigo] ?? p.codigo,
+    if (esquineroArriba(m) != null && puntas.any((p) => p.tipo == TipoPunta.esquinero)) 'esquinero superior de 24″',
+    if (inferiores && tarja > 0) 'tarja de $tarja″${tarjaAntifugas ? ' con antifugas' : ''}',
+    if (inferiores && cajoneras > 0) '$cajoneras cajonera${cajoneras > 1 ? 's' : ''} de ${_n(anchoCajonera)}″ con $cajones cajones',
+    if (estufa == 'parrilla') 'base de parrilla de ${_n(anchoEstufa)}″',
+    if (estufa == 'piso') 'hueco de estufa de ${_n(anchoEstufa)}″',
+    if (inferiores && puertaAlta) 'bases de puerta alta',
+    if (superiores && netoSuperior(m) > 0) 'superiores de ${_n(altoSuperior)}″',
+    for (final x in repisas.where((x) => x.cant > 0)) x.texto,
+    for (final p in puntas.where((p) => p.tipo == TipoPunta.torre && p.clave == 0)) 'torre de ${_n(p.ancho)}″ × ${_n(p.alto)}″ × ${_n(p.fondo)}″',
+    for (final p in puntas.where((p) => p.tipo == TipoPunta.hueco && p.refri && costadosAuto)) 'refri de ${_n(p.ancho)}″ con costados',
+  ];
+
   Segmento _seg(Modelo m, Punta p, {required bool abajo}) {
     final a = anchoPunta(m, p, abajo: abajo);
     return switch (p.tipo) {
-      TipoPunta.nada => const Segmento('', 0, 'libre'),
-      TipoPunta.esquinero => Segmento(abajo ? 'Esquinero' : 'Sin superior', a, abajo ? 'esquinero' : 'libre'),
-      TipoPunta.esquinaOtroMuro => Segmento('Esquina ya cobrada', a, 'esquina'),
-      TipoPunta.torre => Segmento(m.porClave[p.clave]?.codigo ?? 'Torre', a, 'torre'),
-      TipoPunta.hueco => abajo ? Segmento('Hueco', a, 'hueco') : const Segmento('', 0, 'libre'),
+      TipoPunta.nada || TipoPunta.libre => const Segmento('', 0, 'libre'),
+      TipoPunta.esquinero => Segmento(
+        abajo ? (p.codigo == 'BC45PA' ? 'Esquinero ciego' : 'Esquinero en L') : (esquineroArriba(m) != null ? 'Esquinero' : 'Sin superior'),
+        a,
+        abajo || esquineroArriba(m) != null ? 'esquinero' : 'libre',
+      ),
+      TipoPunta.esquinaOtroMuro => Segmento('Esquina', a, 'esquina'),
+      TipoPunta.torre => Segmento(p.clave > 0 ? (m.porClave[p.clave]?.codigo ?? 'Torre') : 'Torre', a, 'torre'),
+      TipoPunta.hueco =>
+        abajo ? Segmento(p.refri ? 'Refri' : 'Hueco', a, 'hueco') : (a > 0 ? Segmento('Sobre refri', a, 'superior') : const Segmento('', 0, 'libre')),
     };
   }
 
@@ -178,7 +474,9 @@ class Muro {
     final out = <Segmento>[_seg(m, izquierda, abajo: abajo)];
     if (abajo) {
       if (inferiores) {
-        out.add(Segmento('Inferiores', netoInferior(m), 'inferior'));
+        final partes = [if (tarja > 0) 'tarja', if (estufa == 'parrilla') 'parrilla', if (cajoneras > 0) '$cajoneras cajonera${cajoneras > 1 ? 's' : ''}'];
+        out.add(Segmento(partes.isEmpty ? 'Inferiores' : 'Inferiores · ${partes.join(' · ')}', netoInferior(m), 'inferior'));
+        if (huecoEstufa > 0) out.add(Segmento('Estufa', huecoEstufa, 'hueco'));
         if (huecoInferior > 0) out.add(Segmento('Hueco', huecoInferior, 'hueco'));
       } else {
         out.add(Segmento('Sin inferiores', largo - anchoPunta(m, izquierda, abajo: true) - anchoPunta(m, derecha, abajo: true), 'libre'));
@@ -188,7 +486,10 @@ class Muro {
         out.add(Segmento('Superiores', netoSuperior(m), 'superior'));
         if (sinSuperior > 0) out.add(Segmento('Sin superior', sinSuperior, 'libre'));
       } else {
-        out.add(Segmento('Sin superiores', largo - anchoPunta(m, izquierda, abajo: false) - anchoPunta(m, derecha, abajo: false), 'libre'));
+        out.add(Segmento('Sin superiores', libreArriba(m) - anchoRepisas, 'libre'));
+      }
+      for (final x in repisas.where((x) => x.enLugarDeSuperiores && x.cant > 0)) {
+        out.add(Segmento('${x.cant} ${x.esMensula ? 'ménsula' : 'repisa'}${x.cant == 1 ? '' : 's'}', x.ancho, 'repisa'));
       }
     }
     out.add(_seg(m, derecha, abajo: abajo));
@@ -196,8 +497,11 @@ class Muro {
   }
 
   List<String> avisos(Modelo m) => [
-        if (largo <= 0) '$nombre: falta la medida total.',
-        if (inferiores && netoInferior(m) < 0) '$nombre: las puntas y huecos miden más que el muro (abajo).',
-        if (superiores && netoSuperior(m) < 0) '$nombre: las puntas y el espacio sin superiores miden más que el muro (arriba).',
-      ];
+    if (largo <= 0) '$nombre: falta la medida total.',
+    if (inferiores && netoInferior(m) < 0) '$nombre: las puntas y huecos miden más que el muro (abajo).',
+    if (superiores && netoSuperior(m) < 0) '$nombre: las puntas, las ménsulas y el espacio sin superiores miden más que el muro (arriba).',
+    if (!superiores && anchoRepisas > libreArriba(m)) '$nombre: las ménsulas o repisas miden más que el muro.',
+  ];
 }
+
+String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');

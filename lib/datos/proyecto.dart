@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
 import '../motor/extras.dart';
@@ -11,8 +13,8 @@ class AccesorioElegido {
   double cant;
   AccesorioElegido(this.tipo, this.modelo, this.precio, [this.cant = 1]);
   Map<String, dynamic> toJson() => {'tipo': tipo, 'modelo': modelo, 'precio': precio, 'cant': cant};
-  factory AccesorioElegido.fromJson(Map<String, dynamic> j) => AccesorioElegido(
-      j['tipo'], j['modelo'], (j['precio'] as num).toDouble(), (j['cant'] as num? ?? 1).toDouble());
+  factory AccesorioElegido.fromJson(Map<String, dynamic> j) =>
+      AccesorioElegido(j['tipo'], j['modelo'], (j['precio'] as num).toDouble(), (j['cant'] as num? ?? 1).toDouble());
 }
 
 class Proyecto {
@@ -28,6 +30,9 @@ class Proyecto {
   String sistemaBisagras;
   bool incluirInstalacion;
   double? horasDiseno;
+
+  /// Zoclo de aluminio del Excel (tramos de 96″) bajo inferiores e islas.
+  bool zocloAuto;
   List<Muro> muros;
   List<Tramo> tramos;
   List<AccesorioElegido> accesorios;
@@ -39,6 +44,9 @@ class Proyecto {
   Map<String, double> ajustesManuales;
   double descuento;
   double tasaIva;
+
+  /// 'rapido' (ventas en sitio, estándares) o 'detallado' (diseño, todo a la vista).
+  String modo;
 
   Proyecto({
     required this.id,
@@ -53,6 +61,7 @@ class Proyecto {
     this.sistemaBisagras = 'Estándar',
     this.incluirInstalacion = true,
     this.horasDiseno,
+    this.zocloAuto = true,
     List<Muro>? muros,
     List<Tramo>? tramos,
     List<AccesorioElegido>? accesorios,
@@ -62,14 +71,15 @@ class Proyecto {
     Map<String, double>? ajustesManuales,
     this.descuento = 0,
     this.tasaIva = 0.08,
-  })  : fecha = fecha ?? DateTime.now(),
-        muros = muros ?? [],
-        tramos = tramos ?? [],
-        accesorios = accesorios ?? [],
-        cubierta = cubierta ?? Cubierta(),
-        extras = extras ?? Extras(),
-        cadena = cadena ?? CadenaComercial(),
-        ajustesManuales = ajustesManuales ?? {};
+    this.modo = 'detallado',
+  }) : fecha = fecha ?? DateTime.now(),
+       muros = muros ?? [],
+       tramos = tramos ?? [],
+       accesorios = accesorios ?? [],
+       cubierta = cubierta ?? Cubierta(),
+       extras = extras ?? Extras(),
+       cadena = cadena ?? CadenaComercial(),
+       ajustesManuales = ajustesManuales ?? {};
 
   factory Proyecto.nuevo(Modelo m) {
     final l = m.linea('Melam. Text.') ?? m.lineasCotizables.first;
@@ -80,38 +90,64 @@ class Proyecto {
       ciudad: m.ciudades.first.nombre,
       unidad: m.unidades.length > 2 ? m.unidades[2].nombre : m.unidades.first.nombre,
       tasaIva: m.ivaDefault,
+      // Precio de lista del Excel 6.68: costo × 2.05.
+      cadena: CadenaComercial(contribucion: 1.05),
+      modo: 'rapido',
+      cubierta: Cubierta(automatica: true),
     );
   }
 
+  bool get rapido => modo == 'rapido';
+
+  /// Copia independiente para hacer una cotización parecida: nuevo folio, fecha de hoy y "(copia)" en el nombre.
+  Proyecto duplicado() {
+    final c = Proyecto.fromJson(jsonDecode(jsonEncode(toJson())));
+    return c
+      ..id = DateTime.now().microsecondsSinceEpoch.toString()
+      ..fecha = DateTime.now()
+      ..nombre = '${nombre.isEmpty ? 'Sin nombre' : nombre} (copia)';
+  }
+
+  /// Tramos de cubierta: los capturados, o los que salen de los muros y la isla.
+  List<TramoCubierta> tramosCubierta(Modelo m) {
+    if (!cubierta.automatica) return cubierta.tramos;
+    return [
+      for (final x in muros)
+        if (x.largoCubierta(m) > 0) TramoCubierta(nombre: x.nombre, largo: x.largoCubierta(m) / 12),
+      for (final t in tramos.where((t) => t.tipo == TipoTramo.isla))
+        TramoCubierta(nombre: t.nombre.isEmpty ? 'Isla' : t.nombre, largo: t.largoPulg / 12, fondo: 3),
+    ];
+  }
+
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'nombre': nombre,
-        'cliente': cliente,
-        'producto': producto,
-        'paquete': paquete,
-        'fecha': fecha.toIso8601String(),
-        'acabado': acabado.toJson(),
-        'ciudad': ciudad,
-        'unidad': unidad,
-        'sistemaBisagras': sistemaBisagras,
-        'incluirInstalacion': incluirInstalacion,
-        'horasDiseno': horasDiseno,
-        'muros': muros.map((x) => x.toJson()).toList(),
-        'tramos': tramos.map((t) => t.toJson()).toList(),
-        'accesorios': accesorios.map((a) => a.toJson()).toList(),
-        'cubierta': cubierta.toJson(),
-        'extras': extras.toJson(),
-        'cadena': cadena.toJson(),
-        'ajustesManuales': ajustesManuales,
-        'descuento': descuento,
-        'tasaIva': tasaIva,
-      };
+    'id': id,
+    'nombre': nombre,
+    'cliente': cliente,
+    'producto': producto,
+    'paquete': paquete,
+    'fecha': fecha.toIso8601String(),
+    'acabado': acabado.toJson(),
+    'ciudad': ciudad,
+    'unidad': unidad,
+    'sistemaBisagras': sistemaBisagras,
+    'incluirInstalacion': incluirInstalacion,
+    'horasDiseno': horasDiseno,
+    'zocloAuto': zocloAuto,
+    'muros': muros.map((x) => x.toJson()).toList(),
+    'tramos': tramos.map((t) => t.toJson()).toList(),
+    'accesorios': accesorios.map((a) => a.toJson()).toList(),
+    'cubierta': cubierta.toJson(),
+    'extras': extras.toJson(),
+    'cadena': cadena.toJson(),
+    'ajustesManuales': ajustesManuales,
+    'descuento': descuento,
+    'tasaIva': tasaIva,
+    'modo': modo,
+  };
 
   factory Proyecto.fromJson(Map<String, dynamic> j) {
     // Versión 1.0 guardaba un solo "margen": pasa a contribución.
-    final cadena = j['cadena'] != null
-        ? CadenaComercial.fromJson(j['cadena'])
-        : CadenaComercial(contribucion: (j['margen'] as num?)?.toDouble() ?? 0);
+    final cadena = j['cadena'] != null ? CadenaComercial.fromJson(j['cadena']) : CadenaComercial(contribucion: (j['margen'] as num?)?.toDouble() ?? 0);
     return Proyecto(
       id: j['id'],
       nombre: j['nombre'] ?? '',
@@ -125,6 +161,8 @@ class Proyecto {
       sistemaBisagras: j['sistemaBisagras'] ?? 'Estándar',
       incluirInstalacion: j['incluirInstalacion'] ?? true,
       horasDiseno: (j['horasDiseno'] as num?)?.toDouble(),
+      // Antes el zoclo se cobraba como extra: si ya traía uno, no se duplica.
+      zocloAuto: j['zocloAuto'] ?? ((j['extras']?['zoclo'] ?? 'ninguno') == 'ninguno'),
       muros: ((j['muros'] ?? []) as List).map((e) => Muro.fromJson(e)).toList(),
       tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
       accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
@@ -134,15 +172,15 @@ class Proyecto {
       ajustesManuales: ((j['ajustesManuales'] ?? {}) as Map).map((k, v) => MapEntry(k.toString(), (v as num).toDouble())),
       descuento: (j['descuento'] as num?)?.toDouble() ?? 0,
       tasaIva: (j['tasaIva'] as num?)?.toDouble() ?? 0.08,
+      modo: j['modo'] ?? 'detallado',
     );
   }
 
   /// Tramos de los muros (ya con las restas) más los tramos y piezas sueltas.
   List<Tramo> tramosEfectivos(Modelo m) => [for (final x in muros) ...x.tramos(m), ...tramos];
 
-  double piesInferiores(Modelo m) => tramosEfectivos(m)
-      .where((t) => t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla)
-      .fold(0.0, (a, t) => a + t.largoPies);
+  double piesInferiores(Modelo m) =>
+      tramosEfectivos(m).where((t) => t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla).fold(0.0, (a, t) => a + t.largoPies);
 
   /// Pies lineales de referencia: el mayor entre inferiores+isla y superiores.
   double piesLineales(Modelo m) {
@@ -174,15 +212,22 @@ class Cotizacion {
   final Precio precio;
   final double piesLineales;
   final List<String> avisosMuros;
-  Cotizacion(this.proyecto, this.desglose, this.resultado, this.extras, this.conceptos, this.precio, this.piesLineales,
-      this.avisosMuros);
+  Cotizacion(this.proyecto, this.desglose, this.resultado, this.extras, this.conceptos, this.precio, this.piesLineales, this.avisosMuros);
 
   factory Cotizacion.calcular(Modelo m, Proyecto p) {
     final d = Despiece(m).desglosar(p.tramosEfectivos(m), p.acabado);
     final acc = p.accesorios.fold(0.0, (a, x) => a + x.precio * x.cant);
+    final complementos = [...d.complementos];
+    final pulgInf = p.piesInferiores(m) * 12;
+    if (p.zocloAuto && pulgInf > 0) {
+      complementos.add(
+        LineaComplemento(clave: Muro.claveZoclo, cant: (pulgInf / 96).ceilToDouble(), ancho: 96, alto: 4, acabado: p.acabado, origen: 'Zoclo de aluminio'),
+      );
+    }
     final r = Motor(m).calcular(
       gabinetes: d.gabinetes,
       paneles: d.paneles,
+      complementos: complementos,
       accesoriosVenta: acc,
       ajustes: Ajustes(
         ciudad: p.ciudad,
@@ -194,10 +239,11 @@ class Cotizacion {
     );
     final linea = m.linea(p.acabado.linea);
     final hoja = linea == null ? null : m.precios['${linea.tipoPrecio} ${p.acabado.color}'];
-    final ex = MotorExtras(m).calcular(p.extras, p.cubierta,
-        piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32);
+    final cub = p.cubierta.automatica ? (Cubierta.fromJson(p.cubierta.toJson())..tramos = p.tramosCubierta(m)) : p.cubierta;
+    final ex = MotorExtras(m)
+        .calcular(p.extras, cub, piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32, soportesL: d.soportesL);
 
-    final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty;
+    final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty || complementos.isNotEmpty;
     final conceptos = <Concepto>[];
     double aplicar(String clave, double auto) => p.ajustesManuales[clave] ?? auto;
 
@@ -211,15 +257,23 @@ class Cotizacion {
         if (e.key != 'Gastos de viaje') baseAdmin += v;
       }
       final adminAuto = baseAdmin * (m.op['gastosAdmin'] ?? 0);
-      conceptos.add(Concepto('Gastos administrativos', 'Gastos administrativos', 'Gabinetería (Excel)', adminAuto,
-          aplicar('Gastos administrativos', adminAuto), '${((m.op['gastosAdmin'] ?? 0) * 100).toStringAsFixed(0)} % de los costos'));
+      conceptos.add(
+        Concepto(
+          'Gastos administrativos',
+          'Gastos administrativos',
+          'Gabinetería (Excel)',
+          adminAuto,
+          aplicar('Gastos administrativos', adminAuto),
+          '${((m.op['gastosAdmin'] ?? 0) * 100).toStringAsFixed(0)} % de los costos',
+        ),
+      );
     }
     if (acc > 0) conceptos.add(Concepto('accesorios', 'Accesorios (precio de lista)', 'Accesorios', acc, aplicar('accesorios', acc)));
     for (final x in ex.partidas) {
       conceptos.add(Concepto(x.clave, x.concepto, 'Extras', x.importe, aplicar(x.clave, x.importe), x.formula));
     }
     for (final x in ex.cubierta) {
-      if (p.cubierta.modo == 'proveedorVenta' && x.clave == 'cubiertaProveedor') continue;
+      if (x.lista) continue; // precio de lista: va directo, sin margen
       conceptos.add(Concepto(x.clave, x.concepto, 'Cubierta', x.importe, aplicar(x.clave, x.importe), x.formula));
     }
     final costo = conceptos.fold(0.0, (a, c) => a + c.aplicado);
@@ -232,17 +286,27 @@ class Cotizacion {
       Precio(
         costo: costo,
         cadena: p.cadena,
-        ventaDirecta: ex.ventaDirectaCubierta,
+        ventaDirecta: ex.ventaDirectaCubierta + ex.ventaExtrasLista,
         descuento: p.descuento,
         tasaIva: p.tasaIva,
         pagos: m.pagos,
       ),
       p.piesLineales(m),
-      [for (final x in p.muros) ...x.avisos(m)],
+      [
+        for (final x in p.muros) ...x.avisos(m),
+        if (pulgInf > 0 && !p.zocloAuto && p.extras.zoclo == 'ninguno') 'No hay zoclo: activa el zoclo de aluminio en Extras.',
+        if (p.muros.any((x) => x.puntas.any((pt) => pt.tipo == TipoPunta.hueco)) && d.paneles.isEmpty) 'Hay un hueco (refri) sin costados: agrega los paneles.',
+      ],
     );
   }
 
   bool get vacia => conceptos.isEmpty && precio.ventaDirecta == 0;
+
+  // Las tres cotizaciones que se entregan: muebles, cubierta y extras.
+  /// Muebles: gabinetería, accesorios y extras de carpintería (costo × margen).
+  double get precioMuebles => precio.precioCarpinteria;
+  double get precioCubierta => extras.ventaDirectaCubierta;
+  double get precioExtrasLista => extras.ventaExtrasLista;
   double get costo => precio.costo;
   double? get costoPorPie => piesLineales > 0 ? costo / piesLineales : null;
 }
@@ -274,7 +338,9 @@ List<Paquete> paquetes(Modelo m) {
   final blanco = ac('Melam. Blanca', 'BestBoard', jal: 'HandyHome', modelo: hh);
   if (oro != null) out.add(Paquete('oro', 'Oro', 'Arauco abajo, blanco arriba, formaica, cierre sencillo', oro, blanco, 'Estándar', 'formaica', 'formaica'));
   final plat = ac('Melam. Text.', 'Vesto', jal: 'Integrada', modelo: integ);
-  if (plat != null) out.add(Paquete('platino', 'Platino', 'Vesto, jaladera integrada, superficie sólida, cierre lento', plat, null, 'Lento', 'solidaBlanca', 'aluminio'));
+  if (plat != null) {
+    out.add(Paquete('platino', 'Platino', 'Vesto, jaladera integrada, superficie sólida, cierre lento', plat, null, 'Lento', 'solidaBlanca', 'aluminio'));
+  }
   final diam = ac('MDF HG', 'GIZIR');
   if (diam != null) out.add(Paquete('diamante', 'Diamante', 'MDF Gizir, push, cuarzo de color, cierre lento', diam, null, 'Lento', 'cuarzoColor', 'aluminio'));
   return out;
@@ -296,5 +362,7 @@ void aplicarPaquete(Modelo m, Proyecto p, Paquete k) {
   if (p.cubierta.tramos.isEmpty && pi > 0) {
     p.cubierta.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
   }
-  p.extras.zoclo = k.zoclo;
+  // El zoclo ahora es el de aluminio del Excel, dentro de la gabinetería.
+  p.extras.zoclo = 'ninguno';
+  p.zocloAuto = true;
 }

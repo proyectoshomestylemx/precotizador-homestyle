@@ -39,7 +39,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build apk --release
+      - run: flutter build apk --release --build-name 1.0.${{ github.run_number }} --build-number ${{ github.run_number }}
       - run: mv build/app/outputs/flutter-apk/app-release.apk Precotizador-HS.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -57,7 +57,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release
+      - run: flutter build windows --release --build-name 1.0.${{ github.run_number }} --build-number ${{ github.run_number }}
       - run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath Precotizador-HS-Windows.zip
         shell: pwsh
       - uses: actions/upload-artifact@v4
@@ -77,6 +77,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build web --release --no-web-resources-cdn
+      - run: python3 herramientas/preparar_web.py build/web
       - run: cd build/web && zip -qr ../../Precotizador-HS-Web.zip . -x '*.symbols'
       - uses: actions/upload-artifact@v4
         with:
@@ -101,7 +102,7 @@ jobs:
           make_latest: true
           body: |
             Compilación automática del commit ${{ github.sha }}.
-            - Android: Precotizador-HS.apk (instalar permitiendo orígenes desconocidos)
+            - Android: Precotizador-HS.apk (firma de pruebas; para repartirlo, fírmalo con herramientas/firmar_apk.py)
             - Windows: descomprime Precotizador-HS-Windows.zip y abre precotizador_hs.exe
             - Web: Precotizador-HS-Web.zip para publicar en un servidor
           files: |
