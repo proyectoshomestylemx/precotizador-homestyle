@@ -82,6 +82,21 @@ class _InicioPageState extends State<InicioPage> {
                   padding: EdgeInsets.all(32),
                   child: Text('Aún no hay cotizaciones. Toca "Nueva cotización" para empezar.', textAlign: TextAlign.center),
                 ),
+              if (lista.length > 1)
+                Row(
+                  children: [
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text('${lista.length} cotizaciones', style: const TextStyle(color: cTextoSuave, fontSize: 13)),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: cRojo),
+                      onPressed: () => _eliminarTodas(lista.length),
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                      label: const Text('Eliminar todas'),
+                    ),
+                  ],
+                ),
               for (final p in lista) _tarjeta(p),
             ],
           ),
@@ -137,6 +152,43 @@ class _InicioPageState extends State<InicioPage> {
             label: 'Deshacer',
             onPressed: () async {
               await repo.guardar(p);
+              if (mounted) setState(() {});
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _eliminarTodas(int cuantas) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('¿Eliminar las $cuantas cotizaciones?'),
+        content: const Text('Se borran todas las de este equipo. Las de otros equipos no cambian.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: cRojo, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar todas'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final antes = await repo.borrarTodas();
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Se eliminaron $cuantas cotizaciones.'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () async {
+              await repo.restaurarTodas(antes);
               if (mounted) setState(() {});
             },
           ),

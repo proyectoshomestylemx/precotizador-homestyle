@@ -112,6 +112,39 @@ void main() {
     });
   }
 
+  testWidgets('Eliminar todas pregunta, borra y se puede deshacer', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    _pantalla(t, const Size(390, 844));
+    final repo = await _repo(t);
+    for (final n in ['A', 'B']) {
+      await repo.guardar(Proyecto.nuevo(repo.modelo)..nombre = n);
+    }
+    expect(repo.proyectos().length, 2);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: temaHomeStyle(),
+        home: InicioPage(repo: repo),
+      ),
+    );
+    Future<void> todas(String boton) async {
+      await t.scrollUntilVisible(find.text('Eliminar todas'), 200, scrollable: find.byType(Scrollable).first);
+      await t.tap(find.text('Eliminar todas'));
+      await t.pumpAndSettle();
+      await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text(boton)));
+      await t.pumpAndSettle();
+    }
+
+    await todas('Cancelar');
+    expect(repo.proyectos().length, 2);
+    await todas('Eliminar todas');
+    expect(repo.proyectos(), isEmpty);
+    expect(find.text('Eliminar todas'), findsNothing);
+    await repo.guardar(Proyecto.nuevo(repo.modelo)..nombre = 'Nueva');
+    await t.tap(find.text('Deshacer'));
+    await t.pumpAndSettle();
+    expect(repo.proyectos().map((p) => p.nombre).toSet(), {'A', 'B', 'Nueva'});
+  });
+
   testWidgets('Una cotización ilegible no esconde ni borra a las demás', (t) async {
     SharedPreferences.setMockInitialValues({
       'proyectos_json': jsonEncode([

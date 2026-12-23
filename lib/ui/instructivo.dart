@@ -77,6 +77,11 @@ const instructivo = <Capitulo>[
     Opcion('Tocar una cotización', 'La abre para verla o cambiarla.', Icons.touch_app_outlined),
     Opcion('Duplicar', 'Hace una copia. Sirve para cotizar algo parecido, o dar dos opciones al mismo cliente, sin tocar la original.', Icons.copy_outlined),
     Opcion('Eliminar', 'La borra. Primero te pregunta, y después puedes tocar "Deshacer" si te equivocaste.', Icons.delete_outline),
+    Opcion(
+      'Eliminar todas',
+      'Está arriba de la lista cuando hay dos o más. Borra todas las cotizaciones de este equipo, no las de otros.',
+      Icons.delete_sweep_outlined,
+    ),
     Opcion('Instructivo', 'Abre esta guía. El mismo botón está dentro de cada cotización.', Icons.help_outline),
     Opcion('Precios y modelo', 'Muestra la lista de precios que usa la app. Normalmente no se toca.', Icons.inventory_2_outlined),
   ]),

@@ -86,4 +86,23 @@ class Repositorio {
   Future<void> borrar(String id) async {
     await _prefs.setString(_kProyectos, jsonEncode(_guardados().where((j) => !_es(j, id)).toList()));
   }
+
+  /// Quita todas las cotizaciones de este equipo. Devuelve lo que había, para poder deshacer.
+  Future<String?> borrarTodas() async {
+    final antes = _prefs.getString(_kProyectos);
+    await _prefs.remove(_kProyectos);
+    return antes;
+  }
+
+  /// Regresa lo que quitó [borrarTodas], sin perder lo que se haya guardado después.
+  Future<void> restaurarTodas(String? antes) async {
+    if (antes == null) return;
+    final nuevas = _guardados();
+    final ids = {
+      for (final j in nuevas)
+        if (j is Map) j['id'],
+    };
+    final previas = (jsonDecode(antes) as List).where((j) => !(j is Map && ids.contains(j['id'])));
+    await _prefs.setString(_kProyectos, jsonEncode([...previas, ...nuevas]));
+  }
 }
