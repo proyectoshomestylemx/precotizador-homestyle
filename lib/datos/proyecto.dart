@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
+import '../motor/closet.dart';
 import '../motor/extras.dart';
 import '../motor/muros.dart';
 import '../motor/tramos.dart';
@@ -34,6 +35,7 @@ class Proyecto {
   /// Zoclo de aluminio del Excel (tramos de 96″) bajo inferiores e islas.
   bool zocloAuto;
   List<Muro> muros;
+  List<Closet> closets;
   List<Tramo> tramos;
   List<AccesorioElegido> accesorios;
   Cubierta cubierta;
@@ -63,6 +65,7 @@ class Proyecto {
     this.horasDiseno,
     this.zocloAuto = true,
     List<Muro>? muros,
+    List<Closet>? closets,
     List<Tramo>? tramos,
     List<AccesorioElegido>? accesorios,
     Cubierta? cubierta,
@@ -74,6 +77,7 @@ class Proyecto {
     this.modo = 'detallado',
   }) : fecha = fecha ?? DateTime.now(),
        muros = muros ?? [],
+       closets = closets ?? [],
        tramos = tramos ?? [],
        accesorios = accesorios ?? [],
        cubierta = cubierta ?? Cubierta(),
@@ -134,6 +138,7 @@ class Proyecto {
     'horasDiseno': horasDiseno,
     'zocloAuto': zocloAuto,
     'muros': muros.map((x) => x.toJson()).toList(),
+    'closets': closets.map((x) => x.toJson()).toList(),
     'tramos': tramos.map((t) => t.toJson()).toList(),
     'accesorios': accesorios.map((a) => a.toJson()).toList(),
     'cubierta': cubierta.toJson(),
@@ -164,6 +169,7 @@ class Proyecto {
       // Antes el zoclo se cobraba como extra: si ya traía uno, no se duplica.
       zocloAuto: j['zocloAuto'] ?? ((j['extras']?['zoclo'] ?? 'ninguno') == 'ninguno'),
       muros: ((j['muros'] ?? []) as List).map((e) => Muro.fromJson(e)).toList(),
+      closets: ((j['closets'] ?? []) as List).map((e) => Closet.fromJson(e)).toList(),
       tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
       accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
       cubierta: Cubierta.fromJson(j['cubierta']),
@@ -176,8 +182,8 @@ class Proyecto {
     );
   }
 
-  /// Tramos de los muros (ya con las restas) más los tramos y piezas sueltas.
-  List<Tramo> tramosEfectivos(Modelo m) => [for (final x in muros) ...x.tramos(m), ...tramos];
+  /// Tramos de los muros (ya con las restas), los clósets y las piezas sueltas.
+  List<Tramo> tramosEfectivos(Modelo m) => [for (final x in muros) ...x.tramos(m), for (final x in closets) ...x.tramos(), ...tramos];
 
   double piesInferiores(Modelo m) =>
       tramosEfectivos(m).where((t) => t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla).fold(0.0, (a, t) => a + t.largoPies);
@@ -241,7 +247,7 @@ class Cotizacion {
     final hoja = linea == null ? null : m.precios['${linea.tipoPrecio} ${p.acabado.color}'];
     final cub = p.cubierta.automatica ? (Cubierta.fromJson(p.cubierta.toJson())..tramos = p.tramosCubierta(m)) : p.cubierta;
     final ex = MotorExtras(m)
-        .calcular(p.extras, cub, piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32, soportesL: d.soportesL);
+        .calcular(p.extras, cub, piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32, soportesL: d.soportesL, tuboPulg: d.tuboPulg, bridas: d.bridas);
 
     final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty || complementos.isNotEmpty;
     final conceptos = <Concepto>[];
@@ -294,6 +300,7 @@ class Cotizacion {
       p.piesLineales(m),
       [
         for (final x in p.muros) ...x.avisos(m),
+        for (final x in p.closets) ...x.avisos(),
         if (pulgInf > 0 && !p.zocloAuto && p.extras.zoclo == 'ninguno') 'No hay zoclo: activa el zoclo de aluminio en Extras.',
         if (p.muros.any((x) => x.puntas.any((pt) => pt.tipo == TipoPunta.hueco)) && d.paneles.isEmpty) 'Hay un hueco (refri) sin costados: agrega los paneles.',
       ],
@@ -356,6 +363,9 @@ void aplicarPaquete(Modelo m, Proyecto p, Paquete k) {
   for (final x in p.muros) {
     x.cierre = k.cierre;
     x.acabadoSuperior = k.superiores?.copia();
+  }
+  for (final x in p.closets) {
+    x.cierre = k.cierre;
   }
   p.cubierta.tipo = k.cubierta;
   final pi = p.piesInferiores(m);

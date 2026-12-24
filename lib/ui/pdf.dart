@@ -97,6 +97,11 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
         fila('Acabado', '${p.acabado.linea} ${p.acabado.marca} · ${p.acabado.color}'),
         fila('Jaladera', p.acabado.jaladera == 'Ninguna' ? 'Sin jaladera' : '${p.acabado.jaladera} ${p.acabado.modeloJaladera}'),
         fila('Instalación', p.incluirInstalacion ? 'Incluida (${p.ciudad})' : 'No incluida'),
+        if (p.closets.isNotEmpty) ...[
+          pw.SizedBox(height: 10),
+          pw.Text('Clósets', style: h),
+          for (final x in p.closets) pw.Bullet(text: _pulg('${x.nombre}: ${x.descripcion}. ${x.estandares.join(', ')}.')),
+        ],
         if (p.muros.isNotEmpty) ...[
           pw.SizedBox(height: 10),
           pw.Text(p.rapido ? 'Estándares supuestos (modo rápido)' : 'Estándares de los muros', style: h),
@@ -105,7 +110,7 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
         ],
         pw.SizedBox(height: 10),
         pw.Text('Alcance', style: h),
-        for (final t in p.tramosEfectivos(m)) pw.Bullet(text: descTramo(t)),
+        for (final t in p.tramosEfectivos(m)) pw.Bullet(text: _pulg(descTramo(t))),
         for (final a in p.accesorios) pw.Bullet(text: '${a.tipo} ${a.modelo} × ${numero(a.cant)}'),
         for (final x in cot.extras.cubierta.take(1)) pw.Bullet(text: x.concepto.split(' · ').first),
         for (final x in cot.extras.partidas.where((x) => x.clave != 'mermaExtras')) pw.Bullet(text: '${x.concepto}: ${numero(x.cantidad)} ${x.unidad}'),
@@ -123,7 +128,7 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
             headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
             cellAlignments: {1: pw.Alignment.centerRight, 3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight},
             data: [
-              for (final x in r.partidas) [x.origen, numero(x.cant), x.codigo, numero(x.horas), dinero(x.materiales)],
+              for (final x in r.partidas) [_pulg(x.origen), numero(x.cant), x.codigo, numero(x.horas), dinero(x.materiales)],
             ],
           ),
           pw.SizedBox(height: 10),
@@ -172,7 +177,7 @@ String _descripcionMuebles(Modelo m, Cotizacion cot) {
     'Integrada' => 'jaladera integrada',
     _ => 'jaladera ${a.modeloJaladera}'.trim(),
   };
-  final cierres = {for (final x in p.muros) x.cierre, for (final t in p.tramos) t.cierre};
+  final cierres = {for (final x in p.muros) x.cierre, for (final x in p.closets) x.cierre, for (final t in p.tramos) t.cierre};
   final cierre = cierres.contains('Lento') ? 'bisagras y correderas de cierre lento' : 'bisagras de cierre sencillo';
   final sup = [for (final x in p.muros) x.acabadoSuperior].whereType<Acabado>().firstOrNull;
   final partes = <String>[
@@ -184,6 +189,7 @@ String _descripcionMuebles(Modelo m, Cotizacion cot) {
   final incluye = <String>[
     if (cot.piesLineales > 0) '${numero(cot.piesLineales * 12)}" lineales de gabinetes',
     for (final x in p.muros) ...x.estandares(m).where((e) => !e.startsWith('superiores de') && !e.startsWith('bases de')),
+    for (final x in p.closets) x.descripcion,
     for (final t in p.tramos)
       if (t.tipo == TipoTramo.isla)
         'isla de ${numero(t.largoPulg)}"'

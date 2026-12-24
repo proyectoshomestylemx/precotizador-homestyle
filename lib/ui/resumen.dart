@@ -34,7 +34,7 @@ class ResumenPanel extends StatelessWidget {
       ...cot.desglose.notas,
       ...cot.extras.notas,
     }.where((a) => !p.rapido || !a.contains('relleno')).toList();
-    final estandares = p.rapido ? {for (final x in p.muros) ...x.estandares(modelo)}.toList() : <String>[];
+    final estandares = p.rapido ? {for (final x in p.muros) ...x.estandares(modelo), for (final x in p.closets) ...x.estandares}.toList() : <String>[];
     final pie = cot.piesLineales > 0 ? pr.subtotal / cot.piesLineales : null;
     const suave = TextStyle(color: Color(0xFFB9BDB0), fontSize: 13);
 
