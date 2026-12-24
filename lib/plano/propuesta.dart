@@ -7,6 +7,7 @@ import 'dart:ui' show Rect;
 import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
+import '../motor/closet.dart';
 import '../motor/extras.dart';
 import '../motor/tramos.dart';
 
@@ -327,7 +328,13 @@ class Propuesta {
       ..modo = 'detallado';
     final a = acabadoDe(m);
     if (a != null) p.acabado = a;
-    p.tramos = tramos();
+    final c = closet();
+    if (c != null) {
+      p.closets = [c];
+      p.tramos = tramos(muebles.where((x) => x.arriba));
+    } else {
+      p.tramos = tramos();
+    }
     if (producto == 'Cocina') {
       p.cubierta = Cubierta(
         tipo: p.cubierta.tipo,
@@ -341,10 +348,67 @@ class Propuesta {
     return p;
   }
 
+  /// Los muebles de piso como captura de clóset, que cobra también tubos, costados y remate.
+  /// Es null si la propuesta no cabe en esa captura: otro producto, isla, muebles bajos,
+  /// torres de distinto alto o fondo, o esquinas que no ocupan los laterales.
+  Closet? closet() {
+    final piso = muebles.where((x) => !x.arriba).toList();
+    final torres = piso.where((x) => x.tipo == TipoMueble.torre).toList();
+    if (producto != 'Closet' || torres.isEmpty || piso.any((x) => !x.medidasCompletas)) return null;
+    if (piso.any((x) => x.muro == MuroPlano.frente || x.muro == MuroPlano.isla || x.tipo == TipoMueble.base)) return null;
+    final alto = torres.first.alto, fondo = torres.first.fondo;
+    if (torres.any((x) => x.alto != alto) || piso.any((x) => x.fondo != fondo)) return null;
+
+    final ini = _inicios();
+    List<MueblePropuesto> de(MuroPlano m) => piso.where((x) => x.muro == m).toList();
+    final izq = de(MuroPlano.izquierdo), der = de(MuroPlano.derecho), centro = de(MuroPlano.fondo);
+    final laterales = izq.isNotEmpty || der.isNotEmpty;
+    if (centro.isEmpty) return null;
+    for (final l in [izq, der]) {
+      if (l.isNotEmpty && ini[l.first]! > 0) return null;
+    }
+    // Del lado izquierdo, la esquina va como separación del primer mueble del fondo.
+    final esquina = izq.isNotEmpty ? fondo : 0.0;
+    if (centro.first.separacion < esquina - 0.01) return null;
+
+    LadoCloset lado(List<MueblePropuesto> ms, MuroPlano m, {double descuento = 0, bool libre = false}) => LadoCloset(
+      pared: largos[m] ?? 0,
+      libreFin: libre,
+      muebles: [
+        for (final (i, x) in ms.indexed) ...[
+          if (x.separacion - (i == 0 ? descuento : 0) > 0.01) MuebleCloset(TipoMuebleCloset.hueco, x.separacion - (i == 0 ? descuento : 0)),
+          MuebleCloset(_tipoCloset(x), x.ancho, puertas: x.tipo == TipoMueble.torre ? x.puertas : null, cajones: x.cajones, entrepanos: x.entrepanos),
+        ],
+      ],
+    );
+    final ladoIzq = lado(izq, MuroPlano.izquierdo, libre: true);
+    final ladoDer = lado(der, MuroPlano.derecho, libre: true);
+    final enU = izq.isNotEmpty && der.isNotEmpty;
+    return Closet(
+      nombre: titulo.isEmpty ? 'Clóset' : titulo,
+      forma: enU ? 'U' : (laterales ? 'L' : 'lineal'),
+      alto: alto,
+      fondo: fondo,
+      simetrico: enU && ladoIzq.toJson().toString() == ladoDer.toJson().toString(),
+      // La captura en L solo tiene lado izquierdo; el precio es el mismo si la esquina es la derecha.
+      izquierdo: izq.isEmpty && der.isNotEmpty ? ladoDer : ladoIzq,
+      centro: lado(centro, MuroPlano.fondo, descuento: esquina),
+      derecho: ladoDer,
+    );
+  }
+
+  static TipoMuebleCloset _tipoCloset(MueblePropuesto x) => switch (x) {
+    MueblePropuesto(tipo: TipoMueble.tocador) => TipoMuebleCloset.tocador,
+    MueblePropuesto(cajones: > 0) => TipoMuebleCloset.cajones,
+    MueblePropuesto(tubos: > 1) => TipoMuebleCloset.colgarDoble,
+    MueblePropuesto(tubos: 1) => TipoMuebleCloset.colgar,
+    _ => TipoMuebleCloset.entrepanos,
+  };
+
   /// Los muebles como piezas a medida. Los iguales se juntan en un renglón con cantidad.
-  List<Tramo> tramos() {
+  List<Tramo> tramos([Iterable<MueblePropuesto>? cuales]) {
     final out = <String, Tramo>{};
-    for (final x in muebles.where((x) => x.medidasCompletas)) {
+    for (final x in (cuales ?? muebles).where((x) => x.medidasCompletas)) {
       final repisa = x.tipo == TipoMueble.repisa;
       final t = Tramo(
         tipo: repisa ? TipoTramo.repisa : TipoTramo.especial,
@@ -363,6 +427,8 @@ class Propuesta {
         puertas: x.puertas,
         cajoneras: x.cajones,
         entrepanos: x.entrepanos,
+        tubos: x.tubos,
+        anchoFrente: !repisa && x.ocultoEnEsquina > 0 ? x.anchoVisible : null,
       );
       final k = t.toJson().toString();
       if (out.containsKey(k)) {

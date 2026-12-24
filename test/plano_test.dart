@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:precotizador_hs/datos/proyecto.dart';
 import 'package:precotizador_hs/datos/repositorio.dart';
 import 'package:precotizador_hs/modelo/modelo.dart';
+import 'package:precotizador_hs/motor/closet.dart';
 import 'package:precotizador_hs/plano/plano_page.dart';
 import 'package:precotizador_hs/plano/propuesta.dart';
 import 'package:precotizador_hs/plano/servicio.dart';
@@ -65,22 +66,52 @@ void main() {
     expect(p.avisos().join(), contains('puertas de 45″'));
   });
 
-  test('Pasa a cotización con piezas a medida y el mismo precio al guardar y abrir', () {
+  test('El clóset pasa a la captura de clóset y conserva el precio al guardar y abrir', () {
     final p = Propuesta.fromJson(_ejemplo());
     final proyecto = p.aProyecto(_modelo);
     expect(proyecto.producto, 'Closet');
     expect(proyecto.acabado.color, 'Chardonnay de 3/4"');
-    expect(proyecto.tramos.map((t) => (t.nombre, t.cant)), [
-      ('Clóset de esquina', 2),
-      ('Clóset de dos puertas', 2),
-      ('Clóset de la orilla', 2),
-      ('Torre con cajones', 2),
-      ('Tocador', 1),
+    expect(proyecto.tramos, isEmpty);
+    final c = proyecto.closets.single;
+    expect((c.forma, c.alto, c.fondo, c.simetrico), ('U', 84.0, 21.0, true));
+    expect((c.ocupado(PosicionLado.fondo), c.ocupado(PosicionLado.derecho)), (114.0, 108.0));
+    expect(c.centro.muebles.map((x) => (x.tipo, x.ancho, x.cajones)), [
+      (TipoMuebleCloset.cajones, 21.0, 3),
+      (TipoMuebleCloset.tocador, 30.0, 2),
+      (TipoMuebleCloset.cajones, 21.0, 3),
     ]);
     final a = Cotizacion.calcular(_modelo, proyecto).precio.subtotal;
     final b = Cotizacion.calcular(_modelo, Proyecto.fromJson(jsonDecode(jsonEncode(proyecto.toJson())))).precio.subtotal;
     expect(a, greaterThan(0));
     expect(b, a);
+  });
+
+  test('Un lado distinto no se toma como simétrico, y un vacío queda como hueco', () {
+    final p = Propuesta.fromJson(_ejemplo());
+    p.muebles.lastWhere((x) => x.muro == MuroPlano.derecho).ancho = 30;
+    p.muebles.firstWhere((x) => x.muro == MuroPlano.fondo).separacion = 25;
+    final c = p.closet()!;
+    expect(c.simetrico, isFalse);
+    expect(c.derecho.largo, 117);
+    expect((c.centro.muebles.first.tipo, c.centro.muebles.first.ancho), (TipoMuebleCloset.hueco, 4.0));
+  });
+
+  test('En L con la esquina a la derecha se captura como L', () {
+    final p = Propuesta.fromJson(_ejemplo());
+    p.muebles.removeWhere((x) => x.muro == MuroPlano.izquierdo);
+    p.muebles.firstWhere((x) => x.muro == MuroPlano.fondo).separacion = 0;
+    final c = p.closet()!;
+    expect((c.forma, c.izquierdo.largo, c.ocupado(PosicionLado.fondo)), ('L', 108.0, 93.0));
+  });
+
+  test('Lo que no cabe en la captura de clóset pasa como piezas a medida', () {
+    final p = Propuesta.fromJson(_ejemplo());
+    p.muebles.first.alto = 90;
+    final proyecto = p.aProyecto(_modelo);
+    expect(proyecto.closets, isEmpty);
+    expect(proyecto.tramos.fold(0.0, (a, t) => a + t.cant), 9);
+    expect(proyecto.tramos.first.anchoFrente, 24);
+    expect(Cotizacion.calcular(_modelo, proyecto).precio.subtotal, greaterThan(0));
   });
 
   test('Un acabado que no está en la lista de precios no se usa', () {
@@ -147,6 +178,8 @@ void main() {
 
       final ejemplo = find.text('Ver un ejemplo: walk-in closet en U');
       await t.scrollUntilVisible(ejemplo, 200, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(ejemplo);
+      await t.pumpAndSettle();
       await t.runAsync(() async {
         await t.tap(ejemplo);
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -177,7 +210,7 @@ void main() {
       expect(find.text('Faltan por confirmar 10 medidas'), findsOneWidget);
       await t.tap(find.text('Pasar así'));
       await t.pumpAndSettle();
-      expect(hecho?.tramos.length, 5);
+      expect(hecho?.closets.single.forma, 'U');
       expect(repo.proyectos().single.id, hecho!.id);
     });
   }
