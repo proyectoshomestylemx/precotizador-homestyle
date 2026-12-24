@@ -23,6 +23,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - run: node --test test/*.test.js
+        working-directory: servidor/plano
 
   android:
     needs: pruebas

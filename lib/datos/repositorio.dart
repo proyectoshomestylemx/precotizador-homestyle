@@ -10,6 +10,7 @@ import 'proyecto.dart';
 class Repositorio {
   static const _kModelo = 'modelo_json';
   static const _kProyectos = 'proyectos_json';
+  static const _kPlano = 'plano_borrador';
 
   late SharedPreferences _prefs;
   late Modelo modelo;
@@ -104,5 +105,24 @@ class Repositorio {
     };
     final previas = (jsonDecode(antes) as List).where((j) => !(j is Map && ids.contains(j['id'])));
     await _prefs.setString(_kProyectos, jsonEncode([...previas, ...nuevas]));
+  }
+
+  /// Última propuesta hecha desde un plano, para no perderla al salir de la pantalla.
+  Map<String, dynamic>? leerBorradorPlano() {
+    final s = _prefs.getString(_kPlano);
+    if (s == null) return null;
+    try {
+      return jsonDecode(s) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> guardarBorradorPlano(Map<String, dynamic>? j) async {
+    if (j == null) {
+      await _prefs.remove(_kPlano);
+    } else {
+      await _prefs.setString(_kPlano, jsonEncode(j));
+    }
   }
 }

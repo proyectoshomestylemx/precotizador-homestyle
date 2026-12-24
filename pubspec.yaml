@@ -40,6 +40,8 @@ dependencies:
   printing: ^5.15.1
   file_picker: ^13.4.1
   intl: ^0.20.3
+  http: ^1.6.0
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:
@@ -64,6 +66,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/modelo.json
+    - assets/plano/ejemplo.json
     - assets/logo_homestyle.png
     - assets/ayuda/
 

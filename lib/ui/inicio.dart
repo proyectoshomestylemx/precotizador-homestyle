@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/proyecto.dart';
 import '../datos/repositorio.dart';
+import '../plano/plano_page.dart';
+import '../plano/servicio.dart';
 import 'estilo.dart';
 import 'formato.dart';
 import 'instructivo_page.dart';
@@ -25,6 +27,13 @@ class _InicioPageState extends State<InicioPage> {
       ),
     );
     setState(() {});
+  }
+
+  Future<void> _desdePlano() async {
+    final p = await Navigator.of(context).push<Proyecto>(MaterialPageRoute(builder: (_) => PlanoPage(repo: repo)));
+    if (!mounted) return;
+    if (p == null) return setState(() {});
+    await _abrir(p);
   }
 
   @override
@@ -76,6 +85,18 @@ class _InicioPageState extends State<InicioPage> {
               ),
               const SizedBox(height: 12),
               const TarjetaInstructivo(),
+              if (planoActivo)
+                Card(
+                  color: Colors.white,
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined, color: cVerde),
+                    title: const Text('Proponer desde un plano', style: TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: const Text('En prueba. Sube un croquis y la app propone muebles y medidas.'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _desdePlano,
+                  ),
+                ),
               const SizedBox(height: 4),
               if (lista.isEmpty)
                 const Padding(
