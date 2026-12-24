@@ -132,7 +132,7 @@ void main() {
     t.view.physicalSize = const Size(400 * 2, 6000 * 2);
     await ver(ProyectoPage(repo: repo, proyecto: Proyecto.nuevo(m)));
     Finder junto(String texto, Type tipo) => find.ancestor(of: find.text(texto), matching: find.byType(tipo));
-    await foto('forma', [find.text('¿Qué forma tiene?'), find.text('En U (3 muros)')], margen: 14);
+    await foto('forma', [find.text('Cocina: ¿qué forma tiene?'), find.text('En U (3 muros)')], margen: 14);
     await foto('sueltos', [find.text('Isla, torres, clósets y muebles sueltos'), find.text('Maletero')], margen: 14);
 
     await ver(ProyectoPage(repo: repo, proyecto: p));

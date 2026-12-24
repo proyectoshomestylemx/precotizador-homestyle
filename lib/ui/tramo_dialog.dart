@@ -177,7 +177,13 @@ class _TramoEditorState extends State<_TramoEditor> {
           ),
         ),
         const SizedBox(height: 12),
-        _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant))),
+        Row(
+          children: [
+            Expanded(child: _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant)))),
+            const SizedBox(width: 10),
+            Expanded(child: _contador('Tubos para colgar', t.tubos, (v) => setState(() => t.tubos = v))),
+          ],
+        ),
       ],
       if (t.tipo == TipoTramo.complemento) ...[
         desplegable<int>('Tipo', t.clave, const {338: 'Zoclo de aluminio', 340: 'Ajuste', 341: 'Vista'}, (v) => setState(() => t.clave = v)),

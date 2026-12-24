@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../datos/proyecto.dart';
 import '../datos/repositorio.dart';
+import '../motor/closet.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
+import 'closet_dialog.dart';
 import 'extras_editor.dart';
 import 'muro_dialog.dart';
 import '../motor/muros.dart';
@@ -59,6 +61,9 @@ class _ProyectoPageState extends State<ProyectoPage> {
   /// Lo que lleva puertas o cajones; a ménsulas, repisas, paneles y vistas no les toca el cierre.
   static bool _llevaCierre(Tramo t) => t.tipo != TipoTramo.panel && t.tipo != TipoTramo.repisa && t.tipo != TipoTramo.complemento;
 
+  /// El cierre de cada muro, clóset y mueble suelto.
+  List<String> get _cierres => [for (final x in p.muros) x.cierre, for (final x in p.closets) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
+
   /// Ménsulas o repisas que no van en un muro capturado.
   Future<void> _agregarRepisa() async {
     final n = p.tramos.where((t) => t.tipo == TipoTramo.repisa).length + 1;
@@ -86,7 +91,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     (
       'Torre de clóset',
       Icons.checkroom_outlined,
-      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'T', largoPulg: 36, alto: 84, fondo: 21, puertas: 2, entrepanos: 4),
+      () => Tramo(tipo: TipoTramo.especial, tipoGab: 'BP', largoPulg: 36, alto: 84, fondo: 21, puertas: 2, entrepanos: 4),
     ),
     (
       'Cajonera',
@@ -109,7 +114,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
   Future<void> _agregarCaja((String, IconData, Tramo Function()) c) async {
     final n = p.tramos.where((t) => t.nombre.startsWith(c.$1)).length + 1;
     final base = c.$3()..nombre = n == 1 ? c.$1 : '${c.$1} $n';
-    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
+    final cierres = _cierres;
     if (cierres.isNotEmpty) base.cierre = cierres.first;
     final t = await editarTramo(context, widget.repo.modelo, base, p.acabado);
     if (t != null) _cambio(() => p.tramos.add(t));
@@ -287,7 +292,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final angosto = ancho < 700;
     final superiores = [for (final x in p.muros) x.acabadoSuperior, for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) t.acabado];
     final acabadoSup = superiores.whereType<Acabado>().firstOrNull;
-    final cierres = [for (final x in p.muros) x.cierre, for (final t in p.tramos.where(_llevaCierre)) t.cierre];
+    final cierres = _cierres;
     final cierre = cierres.isEmpty ? 'Estándar' : cierres.first;
     final cierreMixto = cierres.toSet().length > 1;
     final modulos = r.partidas.fold(0.0, (a, x) => a + x.cant);
@@ -463,7 +468,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
           key: _llaves[1],
           numero: '02',
           titulo: 'Espacio y muebles',
-          subtitulo: 'Captura cada muro con su medida total en pulgadas y marca qué hay en cada punta. La app resta esquinas, torres y huecos.',
+          subtitulo: 'Cocinas: captura cada muro con su medida total. Clósets: captura el ancho de cada mueble. Todo en pulgadas.',
           pie: [
             ('Largo de gabinetes', pulgadas(cot.piesLineales * 12)),
             ('Inferiores', pulgadas(p.piesInferiores(m) * 12)),
@@ -471,40 +476,11 @@ class _ProyectoPageState extends State<ProyectoPage> {
             ('Módulos', numero(modulos)),
           ],
           hijos: [
-            if (p.muros.isEmpty) ...[
-              const Subtitulo('¿Qué forma tiene?', ayuda: 'Crea los muros con los estándares; luego solo pon las medidas.'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (f, t) in const [('lineal', 'Lineal (1 muro)'), ('L', 'En L (2 muros)'), ('U', 'En U (3 muros)')])
-                    ActionChip(
-                      avatar: const Icon(Icons.straighten, size: 18, color: cVerde),
-                      label: Text(t),
-                      backgroundColor: cLimaSuave,
-                      side: const BorderSide(color: Color(0xFFC9DE8F)),
-                      onPressed: () => _forma(f),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-            ],
-            for (var i = 0; i < p.muros.length; i++) _muroTile(i, cot),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text('Agregar muro'),
-                onPressed: () async {
-                  final letra = String.fromCharCode(65 + p.muros.length % 26);
-                  final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra', altoSuperior: 36), p.acabado, rapido: p.rapido);
-                  if (r != null) _cambio(() => p.muros.add(r));
-                },
-              ),
-            ),
+            // En un proyecto de clóset, su captura va primero.
+            if (p.producto == 'Closet') ...[..._closets(cot), ..._muros(cot)] else ...[..._muros(cot), ..._closets(cot)],
             const Subtitulo(
-              'Isla, torres, clósets y muebles sueltos',
-              ayuda: 'Lo que no va en un muro. Las cajas a medida sirven para clósets, alacenas y muebles de TV.',
+              'Isla, torres y muebles sueltos',
+              ayuda: 'Lo que no va en un muro ni en un clóset. Las cajas a medida sirven para alacenas y muebles de TV.',
             ),
             ReorderableListView(
               shrinkWrap: true,
@@ -579,11 +555,14 @@ class _ProyectoPageState extends State<ProyectoPage> {
             const Subtitulo('Herrajes'),
             dos(
               desplegable<String>(
-                cierreMixto ? 'Sistema de cierre (hay muros distintos)' : 'Sistema de cierre',
+                cierreMixto ? 'Sistema de cierre (hay muebles distintos)' : 'Sistema de cierre',
                 cierre,
                 const {'Estándar': 'Cierre sencillo', 'Lento': 'Cierre lento', 'Ninguno': 'Sin cierre'},
                 (v) => _cambio(() {
                   for (final x in p.muros) {
+                    x.cierre = v;
+                  }
+                  for (final x in p.closets) {
                     x.cierre = v;
                   }
                   for (final t in p.tramos.where(_llevaCierre)) {
@@ -686,6 +665,130 @@ class _ProyectoPageState extends State<ProyectoPage> {
     for (final t in p.tramos.where((t) => t.tipo == TipoTramo.superior)) {
       t.acabado = a?.copia();
     }
+  }
+
+  /// Muros de cocina.
+  List<Widget> _muros(Cotizacion cot) {
+    final m = widget.repo.modelo;
+    return [
+      if (p.muros.isEmpty) ...[
+        const Subtitulo('Cocina: ¿qué forma tiene?', ayuda: 'Crea los muros con los estándares; luego solo pon las medidas.'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (f, t) in const [('lineal', 'Lineal (1 muro)'), ('L', 'En L (2 muros)'), ('U', 'En U (3 muros)')])
+              ActionChip(
+                avatar: const Icon(Icons.straighten, size: 18, color: cVerde),
+                label: Text(t),
+                backgroundColor: cLimaSuave,
+                side: const BorderSide(color: Color(0xFFC9DE8F)),
+                onPressed: () => _forma(f),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+      ],
+      for (var i = 0; i < p.muros.length; i++) _muroTile(i, cot),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          icon: const Icon(Icons.add),
+          label: const Text('Agregar muro'),
+          onPressed: () async {
+            final letra = String.fromCharCode(65 + p.muros.length % 26);
+            final r = await editarMuro(context, m, Muro(nombre: 'Muro $letra', altoSuperior: 36), p.acabado, rapido: p.rapido);
+            if (r != null) _cambio(() => p.muros.add(r));
+          },
+        ),
+      ),
+    ];
+  }
+
+  /// Clósets y walk-in: se captura el ancho de cada mueble.
+  List<Widget> _closets(Cotizacion cot) => [
+    const Subtitulo('Clóset o walk-in', ayuda: 'Pones el ancho de cada mueble; la app resta las esquinas y agrega tubos, costados y remate.'),
+    for (var i = 0; i < p.closets.length; i++) _closetTile(i, cot),
+    Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (f, t) in const [('lineal', 'Clóset lineal'), ('L', 'Clóset en L'), ('U', 'Clóset en U')])
+          ActionChip(
+            avatar: const Icon(Icons.checkroom_outlined, size: 18, color: cVerde),
+            label: Text(t),
+            backgroundColor: cLimaSuave,
+            side: const BorderSide(color: Color(0xFFC9DE8F)),
+            onPressed: () => _agregarCloset(f),
+          ),
+      ],
+    ),
+    const SizedBox(height: 10),
+  ];
+
+  Future<void> _agregarCloset(String forma) async {
+    final n = p.closets.length + 1;
+    final base = Closet.plantilla(forma)..nombre = n == 1 ? 'Clóset' : 'Clóset $n';
+    final cierres = _cierres;
+    if (cierres.isNotEmpty) base.cierre = cierres.first;
+    final r = await editarCloset(context, base);
+    if (r == null) return;
+    _cambio(() {
+      // Si solo hay clóset, el PDF debe decir clóset y no cocina.
+      if (p.producto == 'Cocina' && p.muros.isEmpty && p.tramos.isEmpty) p.producto = 'Closet';
+      p.closets.add(r);
+    });
+  }
+
+  Widget _closetTile(int i, Cotizacion cot) {
+    final x = p.closets[i];
+    final costo = cot.resultado.partidas.where((y) => y.origen.startsWith('${x.nombre} · ')).fold(0.0, (a, y) => a + y.materiales);
+    return Card(
+      child: InkWell(
+        onTap: () async {
+          final r = await editarCloset(context, x);
+          if (r != null) _cambio(() => p.closets[i] = r);
+        },
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 4, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.checkroom_outlined),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(x.nombre, style: Theme.of(context).textTheme.titleMedium),
+                        Text('${x.descripcion} · materiales ${dinero(costo)}', style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) => _cambio(() {
+                      if (v == 'borrar') p.closets.removeAt(i);
+                      if (v == 'duplicar') p.closets.insert(i + 1, x.copia()..nombre = '${x.nombre} (copia)');
+                    }),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'duplicar', child: Text('Duplicar')),
+                      PopupMenuItem(value: 'borrar', child: Text('Borrar')),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: PlantaCloset(closet: x, altoMaximo: 180),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _muroTile(int i, Cotizacion cot) {

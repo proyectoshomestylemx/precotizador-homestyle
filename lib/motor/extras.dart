@@ -191,7 +191,16 @@ class MotorExtras {
   /// [precioHoja] y [pie2Hoja]: hoja del color del proyecto (ménsulas y repisas).
   /// [soportesL]: soportes de las repisas capturadas en muros o sueltas.
   /// [tuboPulg] y [bridas]: tubos para colgar de los clósets.
-  ResultadoExtras calcular(Extras e, Cubierta c, {required double piesInferiores, required double precioHoja, required double pie2Hoja, double soportesL = 0, double tuboPulg = 0, double bridas = 0}) {
+  ResultadoExtras calcular(
+    Extras e,
+    Cubierta c, {
+    required double piesInferiores,
+    required double precioHoja,
+    required double pie2Hoja,
+    double soportesL = 0,
+    double tuboPulg = 0,
+    double bridas = 0,
+  }) {
     final partidas = <PartidaExtra>[];
     final notas = <String>[];
 
