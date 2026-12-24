@@ -10,6 +10,8 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
    (esquinero, esquina ya cobrada en otro muro, torre o hueco). La app resta y dibuja la cinta
    del muro. La esquina de 36″ × 36″ se cobra en un muro y en el otro solo se resta.
    La isla, torres sueltas, paneles y piezas se capturan aparte como tramos.
+   Los clósets (lineal, en L o en U) no usan muros: se captura el ancho de cada mueble y
+   `lib/motor/closet.dart` resta las esquinas y agrega tubos, costados y remate.
 2. La app divide cada tramo en módulos reales del catálogo del Excel (BA, DR, SB, W, PA…)
    de hasta 36″. Ejemplo: 10 ft de inferiores = 4 × BA30.
 3. Cada módulo se costea igual que en el Excel (tableros, frentes, cantos, tornillería,

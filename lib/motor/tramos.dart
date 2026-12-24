@@ -53,6 +53,8 @@ class Tramo {
   String tipoGab;
   int puertas;
   int entrepanos;
+  double? anchoFrente; // parte que se ve, si a un mueble de esquina lo tapa otro (null = todo el ancho)
+  int tubos; // tubos para colgar
   // Estándares de inferiores (censo de proyectos). Los valores por defecto de
   // aquí son los anteriores, para que los proyectos guardados no cambien.
   double anchoCajonera; // ancho de cada cajonera
@@ -84,6 +86,8 @@ class Tramo {
     this.tipoGab = 'B',
     this.puertas = 2,
     this.entrepanos = 1,
+    this.anchoFrente,
+    this.tubos = 0,
     this.anchoCajonera = 18,
     this.cajones = 3,
     this.puertaAlta = false,
@@ -126,6 +130,8 @@ class Tramo {
     'tipoGab': tipoGab,
     'puertas': puertas,
     'entrepanos': entrepanos,
+    'anchoFrente': anchoFrente,
+    'tubos': tubos,
     'anchoCajonera': anchoCajonera,
     'cajones': cajones,
     'puertaAlta': puertaAlta,
@@ -156,6 +162,8 @@ class Tramo {
     tipoGab: j['tipoGab'] ?? 'B',
     puertas: (j['puertas'] as num?)?.toInt() ?? 2,
     entrepanos: (j['entrepanos'] as num?)?.toInt() ?? 1,
+    anchoFrente: (j['anchoFrente'] as num?)?.toDouble(),
+    tubos: (j['tubos'] as num?)?.toInt() ?? 0,
     anchoCajonera: (j['anchoCajonera'] as num?)?.toDouble() ?? 18,
     cajones: (j['cajones'] as num?)?.toInt() ?? 3,
     puertaAlta: j['puertaAlta'] ?? false,
@@ -173,6 +181,10 @@ class Desglose {
 
   /// Soportes L de las repisas (piezas).
   double soportesL = 0;
+
+  /// Tubos para colgar de los clósets: pulgadas y bridas (2 por tubo).
+  double tuboPulg = 0;
+  double bridas = 0;
 }
 
 /// Convierte tramos en piezas del catálogo.
@@ -391,6 +403,8 @@ class Despiece {
           }
         case TipoTramo.especial:
           final esp = especialDe(t, ac);
+          d.tuboPulg += t.tubos * t.largoPulg * t.cant;
+          d.bridas += t.tubos * 2 * t.cant;
           gab(esp, t.cant, calc: esp, frente: (t.puertas == 0 && t.cajoneras == 0) ? 'Ninguna' : t.frente);
         case TipoTramo.complemento:
           if (t.clave > 0 && t.largoPulg > 0 && t.alto > 0) {
@@ -433,7 +447,7 @@ Pieza especialDe(Tramo t, Acabado ac) {
   final bis = t.puertas * bisagrasPorPuerta(t.alto).toDouble();
   final lento = t.cierre == 'Lento';
   final push = ac.jaladera == 'Ninguna' ? (t.puertas + t.cajoneras).toDouble() : 0.0;
-  return piezaParametrica(
+  final p = piezaParametrica(
     tipo: t.tipoGab,
     ancho: t.largoPulg,
     alto: t.alto,
@@ -445,6 +459,13 @@ Pieza especialDe(Tramo t, Acabado ac) {
     push: push,
     descripcion: t.nombre.isEmpty ? '' : t.nombre,
   );
+  // Mueble de esquina: el frente de color solo se cobra en lo que se ve, como
+  // las bases ciegas del Excel (BC45 se cobra con frente de 21″).
+  final vista = t.anchoFrente;
+  if (vista == null || vista >= t.largoPulg || t.largoPulg <= 0) return p;
+  final j = p.toJson();
+  j['hColor'] = p.n('hColor') * vista / t.largoPulg;
+  return Pieza(j);
 }
 
 String _f(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
