@@ -1,0 +1,236 @@
+{
+ "titulo": "Walk-in closet en U",
+ "producto": "Closet",
+ "resumen": "Walk-in closet en U con tocador al centro. Son 9 muebles: tres por lado, dos torres con cajones y el tocador.",
+ "muros": [
+  {
+   "muro": "fondo",
+   "largo": null
+  },
+  {
+   "muro": "izquierdo",
+   "largo": 108
+  },
+  {
+   "muro": "derecho",
+   "largo": 108
+  }
+ ],
+ "muebles": [
+  {
+   "nombre": "Clóset de esquina",
+   "muro": "izquierdo",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 45,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 1,
+   "cajones": 0,
+   "entrepanos": 1,
+   "tubos": 1,
+   "ocultoEnEsquina": 21,
+   "medidasPorConfirmar": [
+    "alto"
+   ],
+   "nota": "21″ quedan detrás del mueble del fondo; se ven 24″."
+  },
+  {
+   "nombre": "Clóset de dos puertas",
+   "muro": "izquierdo",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 42,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 2,
+   "cajones": 0,
+   "entrepanos": 1,
+   "tubos": 1,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [
+    "alto"
+   ],
+   "nota": ""
+  },
+  {
+   "nombre": "Clóset de la orilla",
+   "muro": "izquierdo",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 21,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 1,
+   "cajones": 0,
+   "entrepanos": 1,
+   "tubos": 1,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [
+    "alto"
+   ],
+   "nota": "Lleva un costado a la vista."
+  },
+  {
+   "nombre": "Clóset de esquina",
+   "muro": "derecho",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 45,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 1,
+   "cajones": 0,
+   "entrepanos": 1,
+   "tubos": 1,
+   "ocultoEnEsquina": 21,
+   "medidasPorConfirmar": [
+    "alto"
+   ],
+   "nota": "21″ quedan detrás del mueble del fondo; se ven 24″."
+  },
+  {
+   "nombre": "Clóset de dos puertas",
+   "muro": "derecho",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 42,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 2,
+   "cajones": 0,
+   "entrepanos": 1,
+   "tubos": 1,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [
+    "alto"
+   ],
+   "nota": ""
+  },
+  {
+   "nombre": "Clóset de la orilla",
+   "muro": "derecho",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 21,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 1,
+   "cajones": 0,
+   "entrepanos": 1,
+   "tubos": 1,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [
+    "alto"
+   ],
+   "nota": "Lleva un costado a la vista."
+  },
+  {
+   "nombre": "Torre con cajones",
+   "muro": "fondo",
+   "tipo": "torre",
+   "separacion": 21,
+   "ancho": 21,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 1,
+   "cajones": 3,
+   "entrepanos": 1,
+   "tubos": 0,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [
+    "ancho",
+    "alto"
+   ],
+   "nota": "El número está encimado: puede ser 21 o 24."
+  },
+  {
+   "nombre": "Tocador",
+   "muro": "fondo",
+   "tipo": "tocador",
+   "separacion": 0,
+   "ancho": 30,
+   "alto": 6,
+   "fondo": 21,
+   "desdePiso": 24,
+   "puertas": 0,
+   "cajones": 2,
+   "entrepanos": 0,
+   "tubos": 0,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [],
+   "nota": ""
+  },
+  {
+   "nombre": "Torre con cajones",
+   "muro": "fondo",
+   "tipo": "torre",
+   "separacion": 0,
+   "ancho": 21,
+   "alto": 84,
+   "fondo": 21,
+   "desdePiso": 0,
+   "puertas": 1,
+   "cajones": 3,
+   "entrepanos": 1,
+   "tubos": 0,
+   "ocultoEnEsquina": 0,
+   "medidasPorConfirmar": [
+    "ancho",
+    "alto"
+   ],
+   "nota": ""
+  }
+ ],
+ "acabado": {
+  "linea": "Melam. Text.",
+  "marca": "ARAUCO",
+  "color": "Chardonnay de 3/4\"",
+  "jaladera": "HandyHome",
+  "motivo": "El render muestra melamina clara con veta vertical y jaladera de barra negra."
+ },
+ "complementos": [
+  "Espejo con luz sobre el tocador",
+  "Zoclo gris",
+  "Remate superior del mismo color"
+ ],
+ "dudas": [
+  {
+   "pregunta": "¿Las torres junto al tocador miden 21″ o 24″?",
+   "opciones": [
+    "21″",
+    "24″"
+   ]
+  },
+  {
+   "pregunta": "¿Qué alto llevan los clósets?",
+   "opciones": [
+    "84″",
+    "90″",
+    "96″"
+   ]
+  },
+  {
+   "pregunta": "El render muestra 3 puertas por lado y en el croquis caben 4. ¿Cuántas van?",
+   "opciones": [
+    "4 puertas por lado",
+    "3 puertas por lado, sin el mueble de la orilla"
+   ]
+  },
+  {
+   "pregunta": "¿Qué va adentro de los clósets?",
+   "opciones": [
+    "Tubo para colgar",
+    "Entrepaños",
+    "Mitad y mitad"
+   ]
+  }
+ ]
+}
