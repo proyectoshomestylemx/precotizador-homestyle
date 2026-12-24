@@ -335,6 +335,7 @@ class _PlanoPageState extends State<PlanoPage> {
             ? 'Toca las medidas en naranja para confirmarlas, o edita el mueble si no son correctas.'
             : 'Toca un mueble para cambiarlo.',
         hijos: [
+          _confirmarJuntas(p),
           for (var i = 0; i < p.muebles.length; i++) _mueble(i, p.muebles[i]),
           Align(
             alignment: Alignment.centerLeft,
@@ -355,7 +356,12 @@ class _PlanoPageState extends State<PlanoPage> {
           if (p.acabado.motivo.isNotEmpty) Text(p.acabado.motivo, style: const TextStyle(color: cTextoSuave)),
           if (p.complementos.isNotEmpty) ...[
             const SizedBox(height: 6),
-            const Subtitulo('Aparte de los muebles', ayuda: 'No pasan solos a la cotización. Agrégalos ahí en Extras o Accesorios.'),
+            Subtitulo(
+              'Aparte de los muebles',
+              ayuda: p.closet() == null
+                  ? 'No pasan solos a la cotización. Agrégalos ahí en Extras o Accesorios.'
+                  : 'El zoclo y el remate del clóset ya van incluidos. Lo demás agrégalo en la cotización, en Extras.',
+            ),
             for (final x in p.complementos) Text('• $x'),
           ],
         ],
@@ -433,6 +439,44 @@ class _PlanoPageState extends State<PlanoPage> {
     ),
   );
 
+  /// La misma medida dudosa en varios muebles se confirma de un toque.
+  Widget _confirmarJuntas(Propuesta p) {
+    final grupos = <(String, double), List<MueblePropuesto>>{};
+    for (final x in p.muebles) {
+      for (final k in x.porConfirmar) {
+        (grupos[(k, x.medida(k))] ??= []).add(x);
+      }
+    }
+    grupos.removeWhere((_, l) => l.length < 2);
+    if (grupos.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final MapEntry(key: (k, v), value: l) in grupos.entries)
+            _chipConfirmar('Confirmar $k ${pulgadas(v)} en los ${l.length}', () {
+              for (final x in l) {
+                x.porConfirmar.remove(k);
+              }
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _chipConfirmar(String texto, VoidCallback alTocar) => ActionChip(
+    avatar: const Icon(Icons.check, size: 16, color: _cDuda),
+    side: const BorderSide(color: _cDuda),
+    backgroundColor: Colors.white,
+    label: Text(
+      texto,
+      style: const TextStyle(color: _cDuda, fontWeight: FontWeight.w700),
+    ),
+    onPressed: () => _cambio(alTocar),
+  );
+
   Widget _mueble(int i, MueblePropuesto x) {
     final contenido = [
       if (x.puertas > 0) '${x.puertas} puerta${x.puertas == 1 ? '' : 's'}',
@@ -478,19 +522,7 @@ class _PlanoPageState extends State<PlanoPage> {
                         child: Wrap(
                           spacing: 8,
                           runSpacing: 6,
-                          children: [
-                            for (final k in x.porConfirmar)
-                              ActionChip(
-                                avatar: const Icon(Icons.check, size: 16, color: _cDuda),
-                                side: const BorderSide(color: _cDuda),
-                                backgroundColor: Colors.white,
-                                label: Text(
-                                  'Confirmar $k ${pulgadas(x.medida(k))}',
-                                  style: const TextStyle(color: _cDuda, fontWeight: FontWeight.w700),
-                                ),
-                                onPressed: () => _cambio(() => x.porConfirmar.remove(k)),
-                              ),
-                          ],
+                          children: [for (final k in x.porConfirmar) _chipConfirmar('Confirmar $k ${pulgadas(x.medida(k))}', () => x.porConfirmar.remove(k))],
                         ),
                       ),
                   ],

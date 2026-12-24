@@ -4,11 +4,8 @@
   "type": "module",
   "description": "Servicio que lee un plano y propone muebles (Cloudflare Pages, _worker.js)",
   "scripts": {
-    "build": "esbuild src/worker.js --bundle --format=esm --platform=browser --minify --outfile=dist/_worker.js",
+    "build": "esbuild src/worker.js --bundle --format=esm --platform=browser --minify --charset=utf8 --supported:template-literal=false --outfile=dist/_worker.js",
     "test": "node --test test/*.test.js"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

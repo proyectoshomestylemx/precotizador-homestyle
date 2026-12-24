@@ -201,13 +201,20 @@ void main() {
       expect(enviado!['correcciones'], '- ¿Qué alto llevan los clósets? 84″');
       expect((enviado!['propuesta']['muebles'] as List).length, 9);
 
+      final juntas = find.text('Confirmar alto 84″ en los 8');
+      await t.scrollUntilVisible(juntas, 300, scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(juntas);
+      await t.pumpAndSettle();
+      await t.tap(juntas);
+      await t.pumpAndSettle();
+
       final pasar = find.text('Pasar a cotización');
       await t.scrollUntilVisible(pasar, 400, scrollable: find.byType(Scrollable).first);
       await t.ensureVisible(pasar);
       await t.pumpAndSettle();
       await t.tap(pasar);
       await t.pumpAndSettle();
-      expect(find.text('Faltan por confirmar 10 medidas'), findsOneWidget);
+      expect(find.text('Faltan por confirmar 2 medidas'), findsOneWidget);
       await t.tap(find.text('Pasar así'));
       await t.pumpAndSettle();
       expect(hecho?.closets.single.forma, 'U');

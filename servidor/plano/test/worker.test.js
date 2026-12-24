@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, before, beforeEach } from 'node:test';
-import worker, { MODELO, armarMensaje } from '../src/worker.js';
+import { armarMensaje } from '../src/mensaje.js';
+import worker from '../src/worker.js';
 
 const DOMINIO = 'equipo.cloudflareaccess.com';
 const env = { ACCESS_DOMINIO: DOMINIO, ACCESS_AUD: 'otra, la-buena', ANTHROPIC_API_KEY: 'clave-de-prueba', ASSETS: { fetch: async () => new Response('sitio') } };
@@ -47,7 +48,7 @@ test('Con pase válido manda el plano y devuelve el flujo tal cual', async () =>
   const [l] = llamadas;
   assert.equal(l.url, 'https://api.anthropic.com/v1/messages');
   assert.equal(l.headers.get('x-api-key'), 'clave-de-prueba');
-  assert.equal(l.cuerpo.model, MODELO);
+  assert.equal(l.cuerpo.model, 'claude-opus-5-6');
   assert.equal(l.cuerpo.output_config.format.type, 'json_schema');
   assert.deepEqual(l.cuerpo.messages[0].content.map((x) => x.type), ['image', 'text']);
   assert.doesNotMatch(JSON.stringify(l.cuerpo), /a@b\.mx/);
@@ -70,12 +71,13 @@ test('Avisa con claridad cuando falta la clave, no hay saldo o falla la IA', asy
   const t = await pase();
   const codigo = async (r) => (await r.json()).codigo;
   assert.equal(await codigo(await enviar(pedido, t, { ...env, ANTHROPIC_API_KEY: undefined })), 'sin_clave');
-  const falla = (status, type, message) => () => Response.json({ type: 'error', error: { type, message } }, { status, headers: { 'x-should-retry': 'false' } });
+  const falla = (status, type, message) => () => Response.json({ type: 'error', error: { type, message } }, { status });
   for (const [f, c] of [
     [falla(401, 'authentication_error', 'invalid x-api-key'), 'clave'],
     [falla(402, 'billing_error', 'x'), 'saldo'],
     [falla(400, 'invalid_request_error', 'Your credit balance is too low'), 'saldo'],
     [falla(400, 'invalid_request_error', 'Could not process image'), 'archivo'],
+    [falla(400, 'invalid_request_error', 'output_config: campo no válido'), 'ia'],
     [falla(429, 'rate_limit_error', 'x'), 'limite'],
     [falla(529, 'overloaded_error', 'x'), 'ia'],
   ]) {
