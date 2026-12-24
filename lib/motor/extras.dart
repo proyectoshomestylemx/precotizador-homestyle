@@ -190,7 +190,8 @@ class MotorExtras {
   /// [piesInferiores]: pies de inferiores + isla (para el zoclo).
   /// [precioHoja] y [pie2Hoja]: hoja del color del proyecto (ménsulas y repisas).
   /// [soportesL]: soportes de las repisas capturadas en muros o sueltas.
-  ResultadoExtras calcular(Extras e, Cubierta c, {required double piesInferiores, required double precioHoja, required double pie2Hoja, double soportesL = 0}) {
+  /// [tuboPulg] y [bridas]: tubos para colgar de los clósets.
+  ResultadoExtras calcular(Extras e, Cubierta c, {required double piesInferiores, required double precioHoja, required double pie2Hoja, double soportesL = 0, double tuboPulg = 0, double bridas = 0}) {
     final partidas = <PartidaExtra>[];
     final notas = <String>[];
 
@@ -267,6 +268,22 @@ class MotorExtras {
     if (soportesL > 0) {
       final t = m.extra('repisa.soporteL');
       partidas.add(PartidaExtra('soportesL', 'Soportes L de repisas', soportesL, 'pz', t, soportesL * t, '${_f(soportesL)} pz × \$${_f(t)}'));
+    }
+    if (tuboPulg > 0) {
+      final t = m.extra('closet.tuboPorPie');
+      final b = m.extra('closet.brida');
+      final pies = tuboPulg / 12;
+      partidas.add(
+        PartidaExtra(
+          'tuboCloset',
+          'Tubos para colgar',
+          pies,
+          'ft',
+          t,
+          pies * t + bridas * b,
+          '${_f(pies)} ft × \$${_f(t)} + ${_f(bridas)} bridas × \$${_f(b)}',
+        ),
+      );
     }
     if (e.barrotes > 0) {
       final t = m.precio('Barrote de 2x4x10');
