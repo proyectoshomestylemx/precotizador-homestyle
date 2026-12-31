@@ -96,6 +96,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Pies'), findsNothing);
       await t.enterText(find.widgetWithText(TextField, 'Largo total'), '126.5');
+      await t.tap(find.text('Desplegar todo').last);
+      await t.pumpAndSettle();
       await t.scrollUntilVisible(
         find.text('Agregar ménsulas'),
         200,

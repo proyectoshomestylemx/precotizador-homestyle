@@ -104,6 +104,7 @@ python3 herramientas/preparar_web.py build/web   # para que abra sin internet y 
   con el formato de las cotizaciones de Excel. La foto se guarda aparte de la cotización (`foto_<id>`).
 - `assets/fuentes/` Poppins (licencia OFL), la letra del PDF del cliente
 - `lib/ui/` pantallas y PDF (interno y para cliente)
+- `lib/ui/estilo.dart` tema y piezas comunes; `Seccion` es el punto que se esconde o despliega con su flechita y `Abiertas` recuerda cuáles están abiertos en cada pantalla
 - `lib/ui/instructivo.dart` textos del instructivo; sus imágenes (`assets/ayuda/`) se rehacen con
   `flutter test herramientas/capturas_test.dart`
 - `herramientas/` extractor del modelo y motor de referencia en Python

@@ -136,6 +136,24 @@ class Proyecto {
       ..nombre = '${nombre.isEmpty ? 'Sin nombre' : nombre} (copia)';
   }
 
+  /// Muros que ya llevan su barra capturada.
+  List<Muro> get murosConBarra => [
+    for (final x in muros)
+      if (x.barra != null) x,
+  ];
+
+  /// La barra de un muro ya se cobra ahí. Avisa si también está como mueble suelto.
+  List<String> avisosBarra(Modelo m) {
+    final con = murosConBarra;
+    if (con.isEmpty) return const [];
+    bool esBarra(Tramo t) =>
+        t.nombre.toLowerCase().contains('barra') || (t.tipo == TipoTramo.pieza && (m.porClave[t.clave]?.codigo ?? '').trim().toUpperCase().startsWith('BARR'));
+    return [
+      for (final t in tramos.where(esBarra))
+        '"${t.nombre}" está como mueble suelto y ${con.first.nombre} ya lleva barra. Si es la misma, borra la suelta para no cobrarla dos veces.',
+    ];
+  }
+
   /// Tramos de cubierta: los capturados, o los que salen de los muros y la isla.
   List<TramoCubierta> tramosCubierta(Modelo m) {
     if (!cubierta.automatica) return cubierta.tramos;
@@ -380,6 +398,7 @@ class Cotizacion {
       [
         for (final x in p.muros) ...x.avisos(m),
         for (final x in p.closets) ...x.avisos(),
+        ...p.avisosBarra(m),
         if (pulgInf > 0 && !p.zocloAuto && p.extras.zoclo == 'ninguno') 'No hay zoclo: activa el zoclo de aluminio en Extras.',
         if (p.muros.any((x) => x.puntas.any((pt) => pt.tipo == TipoPunta.hueco)) && d.paneles.isEmpty) 'Hay un hueco (refri) sin costados: agrega los paneles.',
       ],

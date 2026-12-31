@@ -41,6 +41,7 @@ void main() {
       }
 
       await tocar(find.text('Muro A').first);
+      await tocar(find.text('Barra'));
       await t.scrollUntilVisible(find.text('Este muro lleva barra'), 200, scrollable: find.byType(Scrollable).last);
       await tocar(find.text('Este muro lleva barra'));
       await tocar(find.text('Sale y da vuelta'));
@@ -49,6 +50,7 @@ void main() {
       expect(p.muros.single.barra!.derecha, isFalse); // la derecha ya tiene esquinero
       expect(find.byType(PlantaMuro), findsOneWidget);
 
+      await tocar(find.text('Color de los gabinetes de arriba'));
       await tocar(find.text('Blancos'));
       expect(esBlanco(p.muros.single.acabadoSuperior!), isTrue);
       expect(find.text('Superiores blancos'), findsOneWidget);
@@ -57,6 +59,7 @@ void main() {
       await tocar(find.text('Igual que abajo'));
       expect(p.muros.single.acabadoSuperior, isNull);
 
+      await tocar(find.text('Isla, torres y muebles sueltos'));
       await tocar(find.text('Torre de refrigerador'));
       await tocar(find.text('Guardar'));
       expect(p.tramos.single.tipo, TipoTramo.refri);

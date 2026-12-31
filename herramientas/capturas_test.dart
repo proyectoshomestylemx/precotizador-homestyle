@@ -106,6 +106,11 @@ void main() {
       await t.pumpAndSettle();
     }
 
+    Future<void> desplegar() async {
+      await t.tap(find.text('Desplegar todo').last);
+      await t.pumpAndSettle();
+    }
+
     /// Recorta de la pantalla el área que cubren los widgets dados.
     Future<void> foto(String nombre, List<Finder> partes, {double margen = 10}) async {
       var r = t.getRect(partes.first.first);
@@ -136,6 +141,7 @@ void main() {
     await ver(ProyectoPage(repo: repo, proyecto: Proyecto.nuevo(m)));
     Finder junto(String texto, Type tipo) => find.ancestor(of: find.text(texto), matching: find.byType(tipo));
     await foto('forma', [find.text('Cocina: ¿qué forma tiene?'), find.text('En U (3 muros)')], margen: 14);
+    await desplegar();
     await foto('sueltos', [find.text('Isla, torres y muebles sueltos'), find.text('Maletero')], margen: 14);
 
     await ver(ProyectoPage(repo: repo, proyecto: p));
@@ -143,6 +149,7 @@ void main() {
     await foto('nivel', [find.byType(TarjetaOpcion).first, find.byType(TarjetaOpcion).last]);
     await foto('muro', [find.byType(CintaMuro).at(1)]);
     await foto('gabineteria', [junto('Gabinetería', Paso)], margen: 4);
+    await desplegar();
     await foto('cubierta', [junto('Se cobra a precio de lista, aparte de los muebles.', Paso)], margen: 4);
     await foto('extras', [junto('Extras y accesorios', Paso)], margen: 4);
 
@@ -196,6 +203,8 @@ void main() {
       await ver(const Scaffold());
       editarMuro(t.element(find.byType(Scaffold)), m, muro, p.acabado, rapido: true);
       await t.pumpAndSettle();
+      if (muro == p.muros.first) await foto('secciones', [find.text('Medida total, de pared a pared'), find.text('Estándares que se usan')], margen: 22);
+      await desplegar();
       for (final e in partes.entries) {
         await foto(e.key, e.value, margen: e.key == 'repisas' ? 6 : 16);
       }

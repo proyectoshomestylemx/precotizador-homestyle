@@ -95,6 +95,14 @@ const instructivo = <Capitulo>[
     Opcion('Detallado', 'Para afinar en la oficina. Deja cambiar fondos, bisagras, módulos y piezas del catálogo. El precio puede variar 5 %.', Icons.tune),
     Consejo('Puedes empezar en Rápido y pasar a Detallado después. No se pierde nada de lo capturado.'),
   ]),
+  Capitulo('Desplegar y esconder', 'La flechita a la derecha de cada título', Icons.unfold_more, [
+    Texto('Cada punto tiene una flechita a la derecha. Tócala, o toca el título, para esconderlo o volver a desplegarlo.'),
+    Imagen('secciones', 'Un muro con sus puntos: el primero abierto y los demás escondidos'),
+    Texto('Escondido, el título se queda y debajo dice lo que ya elegiste. Así revisas todo de un vistazo, punto por punto.'),
+    Opcion('Desplegar todo', 'Abre todos los puntos de esa pantalla.', Icons.unfold_more),
+    Opcion('Esconder todo', 'Los cierra todos.', Icons.unfold_less),
+    Consejo('Esconder un punto no borra nada ni cambia el precio.'),
+  ]),
   Capitulo('Paso 1: Proyecto y nivel', 'Datos del cliente y acabados', Icons.looks_one_outlined, [
     Opcion('Proyecto y Cliente', 'El nombre con el que vas a encontrar la cotización después.'),
     Opcion('Producto', 'Cocina, clóset, centro de entretenimiento, etc. Sale escrito en el PDF.'),
@@ -109,6 +117,7 @@ const instructivo = <Capitulo>[
     Opcion('Lineal, en L o en U', 'Crea 1, 2 o 3 muros ya listos. Enseguida se abre cada uno para que pongas su medida.', Icons.straighten),
     Opcion('Agregar muro', 'Suma otra pared.', Icons.add),
     Opcion('Tocar un muro', 'Lo abre para cambiarlo.', Icons.touch_app_outlined),
+    Opcion('Flechita', 'Esconde o muestra el dibujo del muro.', Icons.expand_more),
     Opcion('Tres puntitos', 'Para duplicar o borrar ese muro.', Icons.more_vert),
     Imagen('muro', 'El muro dibujado: arriba y abajo'),
     Texto(
@@ -129,7 +138,7 @@ const instructivo = <Capitulo>[
     Texto('Cada punta tiene dos listas: la primera es lo de abajo y "Arriba en esa punta" es lo de arriba. Se eligen por separado.'),
     Imagen('esquinero', 'Abajo con esquinero y arriba sin él'),
     Pasos([
-      'En la punta elige "Esquina: el esquinero va aquí".',
+      'Despliega "¿Qué hay en cada punta?" y elige "Esquina: el esquinero va aquí".',
       'En "Arriba en esa punta" elige "Sin esquinero: gabinetes hasta la pared" si los gabinetes llegan al rincón.',
       'O elige "Sin esquinero: espacio libre" y escribe cuántas pulgadas quedan vacías.',
     ]),
@@ -137,7 +146,8 @@ const instructivo = <Capitulo>[
     Consejo('En cada esquina, un muro lleva "el esquinero va aquí" y el otro "va en el otro muro". Si eliges L o U ya viene así.'),
   ]),
   Capitulo('La barra', 'Barras que comparten pared y desayunador', Icons.countertops_outlined, [
-    Texto('La barra se captura dentro del muro del que sale. Abre el muro y enciende "Este muro lleva barra".'),
+    Texto('La barra se captura dentro del muro del que sale. Abre el muro, despliega "Barra" y enciende "Este muro lleva barra".'),
+    Texto('Con eso ya queda considerada en muebles, cubierta y precio. No la agregues otra vez como isla ni en otro muro.'),
     Imagen('barra', 'La barra vista desde arriba y de frente'),
     Opcion('Sale del muro', 'Empieza en la pared y sale hacia el cuarto. El largo se mide desde la pared.'),
     Opcion('Sale y da vuelta', 'Sale de la pared y dobla. En la vuelta, mide de punta a punta.'),
@@ -168,17 +178,19 @@ const instructivo = <Capitulo>[
     Imagen('repisas', 'Las ménsulas dentro de un muro'),
     Titulo('Si van en una pared'),
     Pasos([
-      'Abre el muro y baja hasta "Ménsulas y repisas".',
+      'Abre el muro y despliega "Ménsulas y repisas".',
       'Toca "Agregar ménsulas" o "Agregar repisas".',
       'Pon el largo, el fondo, cuántas son y el grosor.',
       'Deja encendido "Van en lugar de gabinetes de arriba" si ocupan el espacio de los superiores. Apágalo si van debajo de ellos.',
     ]),
     Titulo('Si van sueltas'),
-    Texto('En el paso 2, toca el botón "Ménsulas o repisas". Sirve para un proyecto de puras ménsulas.'),
+    Texto('En el paso 2, despliega "Isla, torres y muebles sueltos" y toca "Ménsulas o repisas". Sirve para un proyecto de puras ménsulas.'),
     Consejo('Si una parte de la pared lleva 2 ménsulas y otra parte 3 repisas, agrega un grupo por cada una.'),
   ]),
   Capitulo('Clóset o walk-in', 'Lineal, en L o en U', Icons.checkroom_outlined, [
-    Texto('Un clóset no se captura por muros. En el paso 2 toca "Clóset lineal", "Clóset en L" o "Clóset en U" y pon el ancho de cada mueble.'),
+    Texto(
+      'Un clóset no se captura por muros. En el paso 2 despliega "Clóset o walk-in", toca "Clóset lineal", "Clóset en L" o "Clóset en U" y pon el ancho de cada mueble.',
+    ),
     Opcion('Alto y Fondo', 'Son iguales para todo el clóset. Lo normal es 84 de alto y 21 de fondo.'),
     Opcion(
       'Qué lleva',
@@ -221,7 +233,7 @@ const instructivo = <Capitulo>[
   Capitulo('Paso 4: Cubierta', 'Material y medidas', Icons.looks_4_outlined, [
     Imagen('cubierta', 'La cubierta se mide sola'),
     Opcion('Material', 'Formaica, superficie sólida, cuarzo o sin cubierta.'),
-    Opcion('Medida automática', 'Toma el largo de los muros y de la isla. Apágala para escribir las medidas tú.', Icons.toggle_on_outlined),
+    Opcion('Medida automática', 'Toma el largo de los muros, de la barra y de la isla. Apágala para escribir las medidas tú.', Icons.toggle_on_outlined),
   ]),
   Capitulo('Paso 5: Extras y accesorios', 'Lambrín, luz, campana, tarja y más', Icons.looks_5_outlined, [
     Imagen('extras', 'Los extras y los accesorios'),
@@ -260,7 +272,7 @@ const instructivo = <Capitulo>[
       'En el paso 2 toca "En L (2 muros)".',
       'Se abre el Muro A: en "Largo total" escribe 126. La tarja y la cajonera ya vienen puestas. Toca "Guardar".',
       'Se abre el Muro B: escribe 96. La estufa ya viene puesta.',
-      'En ese mismo muro toca "Agregar ménsulas" y pon largo 36, fondo 12, grosor 3 y 2 piezas. Toca "Guardar".',
+      'En ese mismo muro despliega "Ménsulas y repisas", toca "Agregar ménsulas" y pon largo 36, fondo 12, grosor 3 y 2 piezas. Toca "Guardar".',
       'Revisa el color en el paso 3 y la cubierta en el paso 4.',
       'Lee el cuadro "Revisa" por si falta algo.',
       'Toca "Precotización PDF para cliente", revisa los datos y la descripción, y toca "Crear PDF".',
