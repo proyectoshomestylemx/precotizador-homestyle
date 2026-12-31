@@ -198,7 +198,7 @@ const instructivo = <Capitulo>[
     Opcion('Alto de pared', 'De piso a techo. Con 100″ o menos, la torre llega hasta el techo: 4″ de zoclo, el mueble y 1″ de vista.'),
     Opcion(
       'Poner maletero',
-      'Se activa con paredes de más de 100″. La torre llega a 80″ del piso y arriba va un maletero de 18, 21 o 24″, o de otra medida. Lo que sobra es vista. Si lo apagas, arriba queda abierto.',
+      'Con paredes de más de 100″, la torre llega a 80″ del piso y arriba va un maletero de 18, 21 o 24″, o de otra medida. Lo que sobra es vista. Si lo apagas, arriba queda abierto. Con 100″ o menos va dentro de la torre: dos entrepaños juntos a 80″ del piso y dos puertas arriba, que puedes quitar.',
       Icons.toggle_on_outlined,
     ),
     Opcion('Profundidad', 'Lo normal es 21. La de arriba es la general; cada mueble puede llevar la suya.'),

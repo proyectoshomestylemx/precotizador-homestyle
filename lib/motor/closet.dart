@@ -12,6 +12,8 @@
 // de 4″, la hoja da 96″ y arriba va una vista de 1″ o más). Con más de 100″ la
 // torre llega a 80″ del piso, como las GES del Excel (76″ de mueble y 4″ de zoclo),
 // y arriba va un maletero de 18, 21 o 24″, o queda abierto.
+// Con 100″ o menos el maletero va dentro de la torre: dos entrepaños juntos (1½″) a 80″
+// del piso y dos puertas arriba, opcionales.
 
 import 'dart:math' as math;
 
@@ -139,6 +141,7 @@ class Closet {
   double altoTorre; // con pared de más de 100″: hasta dónde llega la torre desde el piso, con zoclo
   double vista; // con pared de 100″ o menos: vista pegada al techo
   bool maletero; // con pared de más de 100″
+  bool division; // con pared de 100″ o menos: maletero dentro de la torre, a partir de [altoTorre]
   double? altoMaletero; // null = el estándar más alto que quepa
   bool puertasMaletero;
   double fondo; // profundidad de los muebles
@@ -160,6 +163,7 @@ class Closet {
     this.altoTorre = 80,
     this.vista = 1,
     this.maletero = true,
+    this.division = false,
     this.altoMaletero,
     this.puertasMaletero = true,
     this.fondo = 21,
@@ -219,6 +223,7 @@ class Closet {
     'altoTorre': altoTorre,
     'vista': vista,
     'maletero': maletero,
+    'division': division,
     'altoMaletero': altoMaletero,
     'puertasMaletero': puertasMaletero,
     'fondo': fondo,
@@ -240,6 +245,7 @@ class Closet {
     altoTorre: (j['altoTorre'] as num?)?.toDouble() ?? 80,
     vista: (j['vista'] as num?)?.toDouble() ?? 1,
     maletero: j['maletero'] ?? true,
+    division: j['division'] ?? false,
     altoMaletero: (j['altoMaletero'] as num?)?.toDouble(),
     puertasMaletero: j['puertasMaletero'] ?? true,
     fondo: (j['fondo'] as num?)?.toDouble() ?? 21,
@@ -280,6 +286,16 @@ class Closet {
   double get altoMaleteroReal => puedeMaletero && maletero ? math.min((altoMaletero ?? 0) > 0 ? altoMaletero! : maleteroAuto, maleteroMaximo) : 0;
 
   bool get conMaletero => altoMaleteroReal > 0 && lados.values.any((l) => l.muebles.any((x) => x.ancho > 0 && x.llevaMaletero));
+
+  /// Lo que queda libre arriba de la división; 0 si no lleva o no cabe.
+  double get altoDivision => hastaElTecho && division && altoTorre > zoclo ? math.max(0, altoMueble - (altoTorre - zoclo) - gruesoDivision) : 0;
+
+  bool get conDivision => altoDivision > 0 && lados.values.any((l) => l.muebles.any((x) => x.ancho > 0 && x.tipo.esTorre && x.llevaMaletero));
+
+  /// Con maletero aparte o dentro de la torre.
+  bool get tieneMaletero => conMaletero || conDivision;
+
+  static const double divisionMinima = 6;
 
   /// Vista entre el último mueble y el techo; 0 si queda abierto arriba.
   double get altoVista => !porPared
@@ -353,6 +369,9 @@ class Closet {
 
   /// Ancho a la vista: a los muebles de esquina de un lateral los tapan los de junto.
   double anchoVista(PosicionLado p, int i) => math.max(0, lados[p]!.muebles[i].ancho - tapado(p, i));
+
+  /// Dos puertas en el maletero de adentro; más solo si el mueble es muy ancho.
+  int puertasDivisionDe(double vista) => puertasMaletero ? math.max(2, (vista / 24).ceil()) : 0;
 
   int puertasAuto(double vista) => vista <= 24 ? 1 : (vista <= 48 ? 2 : 3);
 
@@ -477,6 +496,8 @@ class Closet {
             cajoneras: x.cajones,
             entrepanos: x.entrepanos,
             tubos: x.tipo.tubos,
+            altoDivision: x.llevaMaletero ? altoDivision : 0,
+            puertasDivision: x.llevaMaletero && altoDivision > 0 ? puertasDivisionDe(vista) : 0,
             cierre: cierre,
           ),
         );
@@ -547,6 +568,13 @@ class Closet {
     if (porPared) {
       if (altoMueble < 24) out.add('$nombre: revisa el alto de la pared; la torre queda de ${_f(altoMueble)}″.');
       if (altoMueble > hoja) out.add('$nombre: la torre mide ${_f(altoMueble)}″ sin el zoclo y la hoja da ${_f(hoja)}″.');
+      if (hastaElTecho && division) {
+        if (altoDivision <= 0) {
+          out.add('$nombre: no cabe el maletero arriba de ${_f(altoTorre)}″; baja la división.');
+        } else if (altoDivision < divisionMinima) {
+          out.add('$nombre: el maletero queda de solo ${_f(altoDivision)}″ de alto; baja la división.');
+        }
+      }
       if (puedeMaletero && maletero) {
         if (altoMaleteroReal <= 0) {
           out.add('$nombre: no queda espacio para maletero arriba de la torre.');
@@ -569,7 +597,7 @@ class Closet {
   String get textoAlturas {
     final torre = 'torres de ${_f(altoMueble)}″ de alto';
     if (!porPared) return torre;
-    if (hastaElTecho) return '$torre hasta el techo';
+    if (hastaElTecho) return '$torre hasta el techo${conDivision ? ', con maletero integrado de ${_f(altoDivision)}″' : ''}';
     return conMaletero ? '$torre con maleteros de ${_f(altoMaleteroReal)}″ arriba' : '$torre, abierto arriba';
   }
 
@@ -598,6 +626,7 @@ class Closet {
 
   List<String> get estandares => [
     'torres de ${_f(altoMueble)}″ de alto y ${_profundidades()} de fondo',
+    if (conDivision) 'maletero integrado de ${_f(altoDivision)}″ de alto',
     if (conMaletero) 'maleteros de ${_f(altoMaleteroReal)}″ de alto',
     conFondo ? 'con respaldo' : 'sin respaldo',
     if (costados > 0) _pl(costados, 'costado a la vista', 'costados a la vista'),

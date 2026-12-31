@@ -57,6 +57,8 @@ class Tramo {
   double? anchoFrente; // parte que se ve, si a un mueble de esquina lo tapa otro (null = todo el ancho)
   int tubos; // tubos para colgar
   bool sinFondo; // superior sin tablero de atrás (maletero)
+  double altoDivision; // maletero dentro de la torre: lo que queda libre arriba de los dos entrepaños (0 = no lleva)
+  int puertasDivision;
   // Estándares de inferiores (censo de proyectos). Los valores por defecto de
   // aquí son los anteriores, para que los proyectos guardados no cambien.
   double anchoCajonera; // ancho de cada cajonera
@@ -104,6 +106,8 @@ class Tramo {
     this.anchoFrente,
     this.tubos = 0,
     this.sinFondo = false,
+    this.altoDivision = 0,
+    this.puertasDivision = 0,
     this.anchoCajonera = 18,
     this.cajones = 3,
     this.puertaAlta = false,
@@ -162,6 +166,8 @@ class Tramo {
     'anchoFrente': anchoFrente,
     'tubos': tubos,
     'sinFondo': sinFondo,
+    'altoDivision': altoDivision,
+    'puertasDivision': puertasDivision,
     'anchoCajonera': anchoCajonera,
     'cajones': cajones,
     'puertaAlta': puertaAlta,
@@ -205,6 +211,8 @@ class Tramo {
     anchoFrente: (j['anchoFrente'] as num?)?.toDouble(),
     tubos: (j['tubos'] as num?)?.toInt() ?? 0,
     sinFondo: j['sinFondo'] ?? false,
+    altoDivision: (j['altoDivision'] as num?)?.toDouble() ?? 0,
+    puertasDivision: (j['puertasDivision'] as num?)?.toInt() ?? 0,
     anchoCajonera: (j['anchoCajonera'] as num?)?.toDouble() ?? 18,
     cajones: (j['cajones'] as num?)?.toInt() ?? 3,
     puertaAlta: j['puertaAlta'] ?? false,
@@ -482,7 +490,7 @@ class Despiece {
           final esp = especialDe(t, ac);
           d.tuboPulg += t.tubos * t.largoPulg * t.cant;
           d.bridas += t.tubos * 2 * t.cant;
-          gab(esp, t.cant, calc: esp, frente: (t.puertas == 0 && t.cajoneras == 0) ? 'Ninguna' : t.frente);
+          gab(esp, t.cant, calc: esp, frente: (t.puertas == 0 && t.cajoneras == 0 && t.puertasDivision == 0) ? 'Ninguna' : t.frente);
         case TipoTramo.complemento:
           if (t.clave > 0 && t.largoPulg > 0 && t.alto > 0) {
             d.complementos.add(LineaComplemento(clave: t.clave, cant: t.cant, ancho: t.largoPulg, alto: t.alto, acabado: ac, origen: origen));
@@ -530,17 +538,22 @@ class Despiece {
 /// Soportes L por repisa: 2 hasta 30″ de largo y 3 si es más larga (regla del precotizador anterior).
 int soportesPorRepisa(Modelo m, double largo) => largo > m.extra('repisa.anchoTresSoportes', 30) ? 3 : 2;
 
+/// Los dos entrepaños juntos que separan el maletero dentro de una torre.
+const double gruesoDivision = 1.5;
+
 /// Pieza especial a partir de lo que se captura: puertas, cajones y entrepaños.
 Pieza especialDe(Tramo t, Acabado ac) {
-  final bis = t.puertas * bisagrasPorPuerta(t.alto).toDouble();
+  final arriba = t.altoDivision;
+  final abajo = arriba > 0 ? t.alto - arriba - gruesoDivision : t.alto;
+  final bis = (t.puertas * bisagrasPorPuerta(abajo) + t.puertasDivision * bisagrasPorPuerta(arriba)).toDouble();
   final lento = t.cierre == 'Lento';
-  final push = ac.jaladera == 'Ninguna' ? (t.puertas + t.cajoneras).toDouble() : 0.0;
+  final push = ac.jaladera == 'Ninguna' ? (t.puertas + t.cajoneras + t.puertasDivision).toDouble() : 0.0;
   final p = piezaParametrica(
     tipo: t.tipoGab,
     ancho: t.largoPulg,
     alto: t.alto,
     fondo: t.fondo,
-    entrepanos: t.entrepanos.toDouble(),
+    entrepanos: t.entrepanos + (arriba > 0 ? 2.0 : 0.0),
     bisagras: bis,
     rieles: lento ? t.cajoneras.toDouble() : 0,
     rielesSimples: lento ? 0 : t.cajoneras.toDouble(),
@@ -551,9 +564,17 @@ Pieza especialDe(Tramo t, Acabado ac) {
   // Mueble de esquina: el frente de color solo se cobra en lo que se ve, como
   // las bases ciegas del Excel (BC45 se cobra con frente de 21″).
   final vista = t.anchoFrente;
-  if (vista == null || vista >= t.largoPulg || t.largoPulg <= 0) return p;
+  final tapado = vista != null && vista < t.largoPulg && t.largoPulg > 0;
+  if (!tapado && arriba <= 0) return p;
   final j = p.toJson();
-  j['hColor'] = p.n('hColor') * vista / t.largoPulg;
+  if (arriba > 0) {
+    // El frente se parte a la mitad de la división; solo se cobra la parte que lleva puertas o cajones.
+    final conAbajo = t.puertas + t.cajoneras > 0, conArriba = t.puertasDivision > 0;
+    final frente = (conAbajo ? abajo + gruesoDivision / 2 : 0.0) + (conArriba ? arriba + gruesoDivision / 2 : 0.0);
+    j['hColor'] = t.largoPulg * frente / 144 / 48;
+    j['ccColor'] = p.n('ccColor') + (2 * (frente - t.alto) + (conAbajo && conArriba ? 2 * t.largoPulg : 0)) / 12;
+  }
+  if (tapado) j['hColor'] = (j['hColor'] as num) * vista / t.largoPulg;
   return Pieza(j);
 }
 

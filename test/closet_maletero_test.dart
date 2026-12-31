@@ -80,6 +80,57 @@ void main() {
     expect(con(c, '· maletero').length, anchos.length - 2);
   });
 
+  test('Pared de 100″ o menos con maletero dentro de la torre', () {
+    final c = nuevo('lineal', 96);
+    final antes = c.tramos().length;
+    Tramo torre() => con(c, '· 1 ').single;
+    Pieza pieza() => especialDe(torre(), Proyecto.nuevo(m).acabado);
+    final entera = pieza();
+    c.division = true;
+    expect(c.altoMueble, 91); // sigue siendo un solo mueble
+    expect(c.altoDivision, 13.5); // 91 − 76 − 1½
+    expect(c.tramos().length, antes);
+    expect(torre().puertasDivision, 2);
+    final dividida = pieza();
+    // Dos entrepaños más y dos puertas con dos bisagras cada una; el mismo frente de color.
+    expect(dividida.n('entrepanos'), entera.n('entrepanos') + 2);
+    expect(dividida.n('bisagras'), entera.n('bisagras') + 4);
+    expect(dividida.n('hColor'), closeTo(entera.n('hColor'), 1e-9));
+    final conPuertas = cot(c).costo;
+    // Sin puertas arriba no se cobran ni el frente ni sus bisagras, pero sí los entrepaños.
+    c.puertasMaletero = false;
+    final abierta = pieza();
+    expect(abierta.n('entrepanos'), entera.n('entrepanos') + 2);
+    expect(abierta.n('bisagras'), entera.n('bisagras'));
+    expect(abierta.n('hColor'), closeTo(entera.n('hColor') * (91 - 13.5 - 0.75) / 91, 1e-9));
+    expect(cot(c).costo, lessThan(conPuertas));
+    // Abajo abierto y arriba con puertas: solo el frente de arriba.
+    c.puertasMaletero = true;
+    c.centro.muebles.first.puertas = 0;
+    expect(pieza().n('hColor'), closeTo(entera.n('hColor') * 14.25 / 91, 1e-9));
+    expect(cot(c).desglose.gabinetes.first.frente, isNot('Ninguna'));
+    // Un mueble sin maletero se queda entero.
+    c.centro.muebles.first.maletero = false;
+    expect(torre().altoDivision, 0);
+    c.altoPared = 84;
+    expect(c.avisos().any((a) => a.contains('baja la división')), isTrue);
+    c.altoTorre = 66;
+    expect(c.altoDivision, 15.5);
+    expect(c.avisos(), isEmpty);
+    // Con más de 100″ es un mueble aparte.
+    c.altoPared = 130;
+    expect(c.altoDivision, 0);
+  });
+
+  test('El maletero de adentro sale en la descripción y el prompt', () {
+    final c = nuevo('U', 96)..division = true;
+    final a = cot(c);
+    expect(descripcionAutomatica(m, a), contains('maleteros'));
+    expect(promptImagen(m, a.proyecto), contains('es un maletero de 13.5″ con dos puertas propias'));
+    final b = Proyecto.fromJson(jsonDecode(jsonEncode(a.proyecto.toJson())));
+    expect(Cotizacion.calcular(m, b).costo, closeTo(a.costo, 0.001));
+  });
+
   test('Respaldo: apagado de inicio y más barato; con respaldo, el maletero es el del Excel', () {
     final sin = nuevo('lineal', 130);
     final conR = sin.copia()..conFondo = true;

@@ -16,7 +16,8 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
    La isla, la torre de refrigerador (`TipoTramo.refri`: costados y gabinete de encima), torres sueltas, paneles y piezas se capturan aparte como tramos.
    Los clósets (lineal, en L, en U o de cuatro paredes) no usan muros: se captura el ancho de cada mueble y
    `lib/motor/closet.dart` resta las esquinas y agrega tubos, costados, vista y maleteros. Con pared de 100″ o menos la
-   torre llega al techo; con más, llega a 80″ del piso (como las GES del Excel) y el maletero es opcional. Sin respaldo usa
+   torre llega al techo; con más, llega a 80″ del piso (como las GES del Excel) y el maletero es opcional. Con 100″ o menos el maletero va
+   dentro de la torre (`Tramo.altoDivision`: dos entrepaños juntos y puertas opcionales). Sin respaldo usa
    el tipo `T`; con respaldo, `BP`. `altoPared` en 0 es la captura hasta la 1.0.39 y conserva su precio.
    La **vista de planta** (`lib/motor/planta.dart`, dibujada en `lib/ui/planta.dart`) une los muros en las esquinas marcadas.
    El orden de la tarja, estufa y demás (`Muro.posiciones`), la unión (`Muro.union`) y el lugar de la isla

@@ -206,7 +206,7 @@ List<String> _incluye(Modelo m, Cotizacion cot) {
     if (tipos.contains(TipoMuebleCloset.colgar) || tipos.contains(TipoMuebleCloset.colgarDoble)) 'tubos para colgar',
     if (tipos.contains(TipoMuebleCloset.entrepanos)) 'entrepaños',
     if (cajones) 'cajones',
-    if (p.closets.any((x) => x.conMaletero)) 'maleteros',
+    if (p.closets.any((x) => x.tieneMaletero)) 'maleteros',
     if (tipos.contains(TipoMuebleCloset.tocador)) 'área de tocador',
     if (mensulas > 0) n(mensulas, 'ménsula'),
     if (repisas > 0) n(repisas, 'repisa'),

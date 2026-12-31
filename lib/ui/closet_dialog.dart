@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../motor/closet.dart';
+import '../motor/tramos.dart' show gruesoDivision;
 import 'acabado_editor.dart';
 import 'estilo.dart';
 import 'extras_editor.dart';
@@ -121,7 +122,12 @@ class CorteCloset extends StatelessWidget {
     final partes = [
       if (c.conVista) ('Vista', c.altoVista, const Color(0xFFF4B99A)) else if (c.espacioArriba > 0) ('Abierto', c.espacioArriba, Colors.white),
       if (m > 0) ('Maletero', m, const Color(0xFFA9D8EE)),
-      ('Torre', c.altoMueble, const Color(0xFFBFE3B0)),
+      if (c.conDivision) ...[
+        ('Maletero', c.altoDivision, const Color(0xFFA9D8EE)),
+        ('División', gruesoDivision, const Color(0xFFF6DC8A)),
+        ('Torre', c.altoMueble - c.altoDivision - gruesoDivision, const Color(0xFFBFE3B0)),
+      ] else
+        ('Torre', c.altoMueble, const Color(0xFFBFE3B0)),
       ('Zoclo', Closet.zoclo, const Color(0xFFCFD4D9)),
     ].where((x) => x.$2 > 0).toList();
     // Las partes delgadas conservan alto para que se lea su medida.
@@ -272,7 +278,7 @@ class _ClosetEditorState extends State<_ClosetEditor> {
                   desplegable<int>('Cajones', b.cajones, const {0: 'Solo la tapa', 1: '1', 2: '2', 3: '3'}, (v) => _c(() => b.cajones = v)),
                 ]),
               ),
-            if (x.altoMaleteroReal > 0)
+            if (x.altoMaleteroReal > 0 || (x.altoDivision > 0 && b.tipo.esTorre))
               SwitchListTile(
                 contentPadding: const EdgeInsets.only(right: 8),
                 dense: true,
@@ -370,6 +376,14 @@ class _ClosetEditorState extends State<_ClosetEditor> {
 
   bool get _iguales => (x.forma == 'U' || x.forma == '4') && x.simetrico;
 
+  Widget _puertasMaletero() => SwitchListTile(
+    contentPadding: EdgeInsets.zero,
+    dense: true,
+    title: const Text('Maletero con puertas'),
+    value: x.puertasMaletero,
+    onChanged: (v) => _c(() => x.puertasMaletero = v),
+  );
+
   Widget _alturas() {
     final v = x.espacioArriba - x.altoMaleteroReal;
     return _seccion(
@@ -396,17 +410,29 @@ class _ClosetEditorState extends State<_ClosetEditor> {
                       title: const Text('Poner maletero'),
                       subtitle: Text(
                         !x.puedeMaletero
-                            ? 'Requiere una pared de más de 100″. Con esta, la torre llega hasta el techo.'
+                            ? (x.division
+                                  ? 'Va dentro de la torre: dos entrepaños juntos de 1½″ y dos puertas arriba.'
+                                  : 'La torre llega completa hasta el techo.')
                             : x.maletero
                             ? 'Se divide igual que los muebles de abajo.'
                             : 'Arriba de la torre quedan ${numero(x.espacioArriba)}″ abiertos.',
                       ),
-                      value: x.puedeMaletero && x.maletero,
-                      onChanged: x.puedeMaletero ? (v) => _c(() => x.maletero = v) : null,
+                      value: x.puedeMaletero ? x.maletero : x.division,
+                      onChanged: (v) => _c(() => x.puedeMaletero ? x.maletero = v : x.division = v),
                     ),
-                    if (x.hastaElTecho)
-                      CampoNum('Vista al techo (mínimo 1″)', x.vista, (v) => _c(() => x.vista = v), sufijo: 'in')
-                    else
+                    if (x.hastaElTecho) ...[
+                      CampoNum('Vista al techo (mínimo 1″)', x.vista, (v) => _c(() => x.vista = v), sufijo: 'in'),
+                      if (x.division) ...[
+                        const SizedBox(height: 10),
+                        CampoNum('División, desde el piso', x.altoTorre, (v) => _c(() => x.altoTorre = v), sufijo: 'in'),
+                        const SizedBox(height: 6),
+                        Text(
+                          x.altoDivision > 0 ? 'Quedan ${numero(x.altoDivision)}″ libres para el maletero.' : 'No cabe: baja la división.',
+                          style: const TextStyle(fontSize: 12.5, color: cTextoSuave),
+                        ),
+                        _puertasMaletero(),
+                      ],
+                    ] else
                       CampoNum('Torre, desde el piso', x.altoTorre, (v) => _c(() => x.altoTorre = v), sufijo: 'in'),
                     if (x.puedeMaletero && x.maletero) ...[
                       const SizedBox(height: 10),
@@ -429,13 +455,7 @@ class _ClosetEditorState extends State<_ClosetEditor> {
                         'Quedan ${numero(v)}″ de vista al techo.${v > 6 ? ' Para bajarla, sube el alto del maletero (hasta ${numero(x.maleteroMaximo)}″).' : ''}',
                         style: const TextStyle(fontSize: 12.5, color: cTextoSuave),
                       ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: const Text('Maletero con puertas'),
-                        value: x.puertasMaletero,
-                        onChanged: (v) => _c(() => x.puertasMaletero = v),
-                      ),
+                      _puertasMaletero(),
                     ],
                   ],
                 ],
