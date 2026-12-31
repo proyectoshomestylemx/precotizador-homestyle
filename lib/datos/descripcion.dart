@@ -58,7 +58,8 @@ String _queEs(Proyecto p) {
   };
   final base = switch (p.producto) {
     'Cocina' => 'Muebles de cocina$forma',
-    'Closet' => '${p.closets.length > 1 ? 'Closets' : 'Closet'}${formasCloset.length == 1 ? ' en “${formasCloset.first}”' : ''}',
+    'Closet' =>
+      '${p.closets.length > 1 ? 'Closets' : 'Closet'}${formasCloset.length != 1 ? '' : (formasCloset.first == '4' ? ' de cuatro paredes' : ' en “${formasCloset.first}”')}',
     'Mueble' => 'Mueble a la medida',
     _ => productoCliente(p),
   };
@@ -170,7 +171,7 @@ String descripcionAutomatica(Modelo m, Cotizacion cot) {
         'bisagras${p.sistemaBisagras == 'BLUM' ? ' BLUM' : ''}${bisagras.any((g) => g.cierre == 'Lento') ? ' en cierre lento' : ' en cierre sencillo'}',
     ];
     if (herrajes.isNotEmpty) frases.add('$cuales con ${enLista(herrajes)}');
-    if (p.muros.any((x) => x.superiores && x.vistaTecho) || p.closets.any((x) => x.remate)) frases.add('con vista al techo');
+    if (p.muros.any((x) => x.superiores && x.vistaTecho) || p.closets.any((x) => x.conVista)) frases.add('con vista al techo');
     if (p.closets.isNotEmpty && p.closets.every((x) => !x.conFondo)) frases.add('sin fondo');
   }
 
@@ -205,6 +206,7 @@ List<String> _incluye(Modelo m, Cotizacion cot) {
     if (tipos.contains(TipoMuebleCloset.colgar) || tipos.contains(TipoMuebleCloset.colgarDoble)) 'tubos para colgar',
     if (tipos.contains(TipoMuebleCloset.entrepanos)) 'entrepaños',
     if (cajones) 'cajones',
+    if (p.closets.any((x) => x.tieneMaletero)) 'maleteros',
     if (tipos.contains(TipoMuebleCloset.tocador)) 'área de tocador',
     if (mensulas > 0) n(mensulas, 'ménsula'),
     if (repisas > 0) n(repisas, 'repisa'),

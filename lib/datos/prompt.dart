@@ -119,10 +119,15 @@ List<String> _muro(Modelo m, MuroPlanta y) {
 }
 
 List<String> _closet(Closet x) => [
-  '${x.nombre}, ${x.tituloForma}: torres de ${_n(x.alto)}″ de alto y ${_n(x.fondo)}″ de fondo.',
+  '${x.nombre}, ${x.tituloForma}: ${x.textoAlturas}, de ${_n(x.fondo)}″ de fondo.',
+  if (x.porPared)
+    '- De piso a techo, ${_n(x.altoPared)}″: zoclo de ${_n(Closet.zoclo)}″, torre de ${_n(x.altoMueble)}″${x.conMaletero ? ', maletero de ${_n(x.altoMaleteroReal)}″ ${x.puertasMaletero ? 'con puertas' : 'abierto'}, dividido igual que los muebles de abajo' : ''}${x.conDivision ? '; la parte de arriba de cada torre, desde ${_n(x.altoTorre)}″ del piso, es un maletero de ${_n(x.altoDivision)}″ ${x.puertasMaletero ? 'con dos puertas propias' : 'abierto'}, separado por una división gruesa de 1½″' : ''}'
+        '${x.conVista ? ' y vista lisa de ${_n(x.altoVista)}″ pegada al techo' : ' y ${_n(x.espacioArriba)}″ libres hasta el techo, sin muebles arriba'}.',
+  x.conFondo ? '- Con respaldo: tablero atrás de los muebles.' : '- Sin respaldo: en lo abierto se ve la pared.',
+  if (x.forma == '4') '- Cámara: desde la puerta de entrada hacia la pared del fondo.',
   for (final e in x.lados.entries)
-    '- ${x.tituloLado(e.key)}, ${Closet.esLateral(e.key) ? 'desde la pared del fondo hacia afuera' : 'de izquierda a derecha'}: ${[for (final y in e.value.muebles)
-      if (y.ancho > 0) '${y.tipo.titulo.toLowerCase()} ${_n(y.ancho)}″${y.cajones > 0 ? ' con ${y.cajones} cajones' : ''}'].join('; ')}.',
+    '- ${x.tituloLado(e.key)}, ${Closet.esLateral(e.key) ? 'desde la pared del fondo hacia la entrada' : 'de izquierda a derecha visto desde arriba'}: ${[for (final y in e.value.muebles)
+      if (y.ancho > 0) '${y.tipo.titulo.toLowerCase()} ${_n(y.ancho)}″${y.cajones > 0 ? ' con ${y.cajones} cajones' : ''}${y.tipo.esMueble && x.fondoDe(y) != x.fondo ? ', de ${_n(x.fondoDe(y))}″ de fondo' : ''}${x.tieneMaletero && (x.conMaletero || y.tipo.esTorre) && y.llevaMaletero != y.tipo.esMueble ? (y.llevaMaletero ? ' con maletero arriba' : ' sin maletero') : ''}'].join('; ')}.',
 ];
 
 String _suelto(Modelo m, Tramo t, MueblePlanta? en, bool conMuros) {

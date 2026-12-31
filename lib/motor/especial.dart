@@ -46,6 +46,7 @@ Pieza piezaParametrica({
   double factorHoras = 1.05,
   double? cajonesConCaja,
   bool drawer = false,
+  bool trasero = true,
 }) {
   final f = tipo, g = ancho, j = alto, l = fondo, m = entrepanos;
   final n = bisEasy, o = bisDiag, p = bisagras, q = rieles, r = rielesSimples, s = push, t = piston;
@@ -56,7 +57,7 @@ Pieza piezaParametrica({
   final x = (g - ca) * l; // piso / techo
   final y = f == 'B' ? (g - ca) * k * 2 : x;
   final z = x + y;
-  final ac = (f == 'B' || f == 'BP' || f == 'W') ? (j - ca) * (g - ca) : 0.0; // trasero
+  final ac = trasero && (f == 'B' || f == 'BP' || f == 'W') ? (j - ca) * (g - ca) : 0.0; // trasero
   final ae = ac + z + w;
   final af = (g - ca) * (l - dc) * m; // entrepaños
   final ag = (m + n + o + p + q + r + s + t) > 0 ? g * j : 0.0; // frentes
