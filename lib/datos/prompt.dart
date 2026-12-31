@@ -79,6 +79,7 @@ List<String> _muro(Modelo m, MuroPlanta y) {
         '${x.cajoneras > 1 ? '${x.cajoneras} cajoneras, $w en total,' : 'cajonera de $w'} con ${x.cajones} cajones${x.cajoneras > 1 ? ' cada una' : ''}',
       'estufa' => x.estufa == 'parrilla' ? 'parrilla empotrada en la cubierta, de $w' : 'estufa de piso de $w',
       'hueco' => 'hueco sin mueble de $w',
+      _ when c.clase == 'inferior' && c.ancho <= 3 => 'tira de ajuste lisa de $w',
       _ => c.clase == 'inferior' ? 'gabinetes con puertas, $w' : 'pared libre, sin gabinetes, $w',
     };
   }
@@ -87,6 +88,7 @@ List<String> _muro(Modelo m, MuroPlanta y) {
     final w = '${_n(c.ancho)}″';
     return switch (c.clase) {
       'superior' when c.dePunta => 'gabinete sobre el refrigerador, $w',
+      'superior' when c.ancho <= 3 => 'tira de ajuste lisa de $w',
       'superior' => 'gabinetes con puertas, $w',
       'esquinero' => 'esquinero de $w',
       'esquina' => 'esquina con el otro muro',

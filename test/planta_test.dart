@@ -148,6 +148,14 @@ void main() {
     }
   });
 
+  test('Lo que sobra de 3″ o menos es ajuste, no un gabinete', () {
+    final m = repo.modelo;
+    final p = Proyecto.nuevo(m)..muros = [Muro(nombre: 'Muro A', largo: 66.7, tarja: 36, estufa: 'parrilla')];
+    final abajo = promptImagen(m, p).split('\n').firstWhere((x) => x.startsWith('- Abajo'));
+    expect(abajo, contains('tira de ajuste lisa de 0.7″'));
+    expect(abajo, isNot(contains('gabinetes con puertas')));
+  });
+
   for (final ancho in [1366.0, 390.0]) {
     testWidgets('Plano después de los muros y prompt debajo del reporte interno $ancho', (t) async {
       String? copiado;
