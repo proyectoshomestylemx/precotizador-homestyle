@@ -16,6 +16,7 @@ import 'package:precotizador_hs/ui/barra.dart';
 import 'package:precotizador_hs/ui/estilo.dart';
 import 'package:precotizador_hs/ui/inicio.dart';
 import 'package:precotizador_hs/ui/muro_dialog.dart';
+import 'package:precotizador_hs/ui/pdf_page.dart';
 import 'package:precotizador_hs/ui/proyecto_page.dart';
 import 'package:precotizador_hs/ui/repisas.dart';
 import 'package:precotizador_hs/ui/resumen.dart';
@@ -154,6 +155,14 @@ void main() {
     );
     await foto('precio', [find.text('PRECIO DE LISTA ANTES DE IVA'), find.text('Total')], margen: 14);
     await foto('botones', [junto('Precotización PDF para cliente', FilledButton), junto('Desglose y ajustes', Row)], margen: 14);
+
+    // Datos del PDF.
+    p
+      ..telefono = '(686) 000 0000'
+      ..direccion = 'Calle Ejemplo #100'
+      ..folio = '100';
+    await ver(PdfPage(repo: repo, proyecto: p));
+    await foto('pdf_datos', [junto('Datos del cliente', Paso), junto('Descripción', Paso)], margen: 4);
 
     // Editor de un muro.
     for (final (muro, partes) in [

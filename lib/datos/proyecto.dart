@@ -53,6 +53,18 @@ class Proyecto {
   /// 'rapido' (ventas en sitio, estándares) o 'detallado' (diseño, todo a la vista).
   String modo;
 
+  // Lo que sale en el PDF del cliente.
+  String telefono;
+  String direccion;
+  String folio; // No. de proyecto
+  String metodoPago;
+  bool requiereFactura;
+  bool esCotizacion; // encabezado: COTIZACIÓN o PRECOTIZACIÓN
+
+  /// Textos escritos a mano; null = los arma la app (ver descripcion.dart).
+  String? descripcion;
+  String? noIncluye;
+
   Proyecto({
     required this.id,
     this.nombre = '',
@@ -79,6 +91,14 @@ class Proyecto {
     this.descuento = 0,
     this.tasaIva = 0.08,
     this.modo = 'detallado',
+    this.telefono = '',
+    this.direccion = '',
+    this.folio = '',
+    this.metodoPago = 'Por definir',
+    this.requiereFactura = false,
+    this.esCotizacion = false,
+    this.descripcion,
+    this.noIncluye,
   }) : fecha = fecha ?? DateTime.now(),
        muros = muros ?? [],
        closets = closets ?? [],
@@ -174,6 +194,14 @@ class Proyecto {
     'descuento': descuento,
     'tasaIva': tasaIva,
     'modo': modo,
+    'telefono': telefono,
+    'direccion': direccion,
+    'folio': folio,
+    'metodoPago': metodoPago,
+    'requiereFactura': requiereFactura,
+    'esCotizacion': esCotizacion,
+    'descripcion': descripcion,
+    'noIncluye': noIncluye,
   };
 
   factory Proyecto.fromJson(Map<String, dynamic> j) {
@@ -214,6 +242,14 @@ class Proyecto {
       descuento: (j['descuento'] as num?)?.toDouble() ?? 0,
       tasaIva: (j['tasaIva'] as num?)?.toDouble() ?? 0.08,
       modo: j['modo'] ?? 'detallado',
+      telefono: j['telefono'] ?? '',
+      direccion: j['direccion'] ?? '',
+      folio: j['folio'] ?? '',
+      metodoPago: j['metodoPago'] ?? 'Por definir',
+      requiereFactura: j['requiereFactura'] ?? false,
+      esCotizacion: j['esCotizacion'] ?? false,
+      descripcion: j['descripcion'],
+      noIncluye: j['noIncluye'],
     );
   }
 
