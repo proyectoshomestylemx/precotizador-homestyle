@@ -16,6 +16,7 @@ import 'resumen.dart';
 import 'formato.dart';
 import 'instructivo_page.dart';
 import 'pdf.dart';
+import 'pdf_page.dart';
 import 'resultado.dart';
 import 'tramo_dialog.dart';
 
@@ -212,6 +213,18 @@ class _ProyectoPageState extends State<ProyectoPage> {
     if (mounted) setState(() {});
   }
 
+  /// Datos del cliente, descripción y foto antes de crear el PDF.
+  Future<void> _abrirPdf() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PdfPage(repo: widget.repo, proyecto: p),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
+    if (_cliente.text != p.cliente) _cliente.text = p.cliente;
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = widget.repo.modelo;
@@ -220,7 +233,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     ResumenPanel panel([VoidCallback? alCambiar]) => ResumenPanel(
       modelo: m,
       cot: Cotizacion.calcular(m, p),
-      onPdfCliente: () => compartirPdf(m, Cotizacion.calcular(m, p), interno: false),
+      onPdfCliente: _abrirPdf,
       onPdfInterno: () => compartirPdf(m, Cotizacion.calcular(m, p), interno: true),
       onDesglose: _abrirDesglose,
       onIva: (v) {

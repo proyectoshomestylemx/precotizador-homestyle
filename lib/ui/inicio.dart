@@ -108,6 +108,8 @@ class _InicioPageState extends State<InicioPage> {
   Future<void> _duplicar(Proyecto p) async {
     final copia = p.duplicado();
     await repo.guardar(copia);
+    final foto = repo.foto(p.id);
+    if (foto != null) await repo.guardarFoto(copia.id, foto);
     if (!mounted) return;
     setState(() {});
     ScaffoldMessenger.of(context)

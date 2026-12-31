@@ -5,28 +5,36 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../datos/descripcion.dart';
 import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
-import '../motor/calculo.dart';
 import '../motor/muros.dart';
 import '../motor/tramos.dart';
 import 'formato.dart';
 
-Future<void> compartirPdf(Modelo m, Cotizacion cot, {required bool interno}) async {
-  final bytes = await generarPdf(m, cot, interno: interno);
-  final nombre = '${interno ? 'Costeo' : 'Precotizacion'}_${cot.proyecto.nombre.isEmpty ? 'HomeStyle' : cot.proyecto.nombre}.pdf'.replaceAll(
-    RegExp(r'[^\w\.\-]+'),
-    '_',
-  );
-  await Printing.sharePdf(bytes: bytes, filename: nombre);
+String nombrePdf(Proyecto p, {required bool interno}) {
+  final cliente = p.cliente.isEmpty ? p.nombre : p.cliente;
+  final partes = interno
+      ? ['Costeo', p.nombre.isEmpty ? 'HomeStyle' : p.nombre]
+      : [p.esCotizacion ? 'Cotizacion' : 'Precotizacion', if (cliente.isNotEmpty) cliente, '-', productoCliente(p)];
+  return '${partes.join(' ').replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim()}.pdf';
 }
 
-Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) async {
+Future<void> compartirPdf(Modelo m, Cotizacion cot, {required bool interno, Uint8List? foto}) async {
+  final bytes = await generarPdf(m, cot, interno: interno, foto: foto);
+  await Printing.sharePdf(
+    bytes: bytes,
+    filename: nombrePdf(cot.proyecto, interno: interno),
+  );
+}
+
+/// [foto]: imagen del proyecto para el PDF del cliente (JPG o PNG).
+Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno, Uint8List? foto}) async {
   pw.MemoryImage? logo;
   try {
     logo = pw.MemoryImage((await rootBundle.load('assets/logo_homestyle.png')).buffer.asUint8List());
   } catch (_) {}
-  if (!interno) return _pdfCliente(m, cot, logo);
+  if (!interno) return _pdfCliente(m, cot, logo, foto);
   final p = cot.proyecto;
   final r = cot.resultado;
   final pr = cot.precio;
@@ -160,111 +168,232 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
   return doc.save();
 }
 
-// ─────────────────────────── Precotización para el cliente ───────────────────────────
+// ─────────────────────────── PDF para el cliente ───────────────────────────
+// Mismo acomodo que las cotizaciones de HomeStyle hechas en Excel.
 
-const _verde = PdfColor.fromInt(0xFF8DC63F);
-const _verdeSuave = PdfColor.fromInt(0xFFE6F2D6);
-const _gris = PdfColor.fromInt(0xFF3C3C3B);
-const _grisClaro = PdfColor.fromInt(0xFFF3F3F1);
+const _linea = PdfColor.fromInt(0xFF92D050);
+const _verde = PdfColor.fromInt(0xFF9AD118);
+const _negro = PdfColor.fromInt(0xFF181818);
+const _texto = PdfColor.fromInt(0xFF333333);
+const _apagado = PdfColor.fromInt(0xFF808080);
+const _caja = PdfColor.fromInt(0xFFF5F5F5);
 
 String _pulg(String s) => s.replaceAll('″', '"');
 
-/// Descripción de los muebles en palabras del cliente.
-String _descripcionMuebles(Modelo m, Cotizacion cot) {
-  final p = cot.proyecto;
-  final a = p.acabado;
-  final jal = switch (a.jaladera) {
-    'Ninguna' => 'sistema push to open',
-    'Integrada' => 'jaladera integrada',
-    _ => 'jaladera ${a.modeloJaladera}'.trim(),
-  };
-  final cierres = {for (final x in p.muros) x.cierre, for (final x in p.closets) x.cierre, for (final t in p.tramos) t.cierre};
-  final cierre = cierres.contains('Lento') ? 'bisagras y correderas de cierre lento' : 'bisagras de cierre sencillo';
-  final sup = [for (final x in p.muros.where((x) => x.superiores)) x.acabadoSuperior].whereType<Acabado>().firstOrNull;
-  final partes = <String>[
-    '${p.producto} con frentes de ${a.linea.replaceAll('Melam.', 'melamina').replaceAll('Text.', 'texturizada')} ${a.marca} color ${a.color}',
-    if (sup != null) 'superiores en ${sup.marca} color ${sup.color}',
-    // Un proyecto de puras ménsulas o repisas no lleva jaladeras ni bisagras.
-    if (cot.desglose.gabinetes.isNotEmpty) ...[jal, cierre],
-  ];
-  final incluye = <String>[
-    if (cot.piesLineales > 0) '${numero(cot.piesLineales * 12)}" lineales de gabinetes',
-    for (final x in p.muros) ...x.estandares(m).where((e) => !e.startsWith('superiores de') && !e.startsWith('bases de')),
-    for (final x in p.closets) x.descripcion,
-    for (final t in p.tramos)
-      if (t.tipo == TipoTramo.isla)
-        'isla de ${numero(t.largoPulg)}"${textoEquipo(t.tarja, t.parrilla, t.segundoNivel, t.altoNivel)}'
-      else if (t.tipo == TipoTramo.refri)
-        '${t.cant > 1 ? '${numero(t.cant)} × ' : ''}torre para refrigerador de ${numero(t.largoPulg)}"${t.altoSuperiorRefri > 0 ? ' con gabinete encima' : ''}'
-      else if (t.tipo == TipoTramo.repisa)
-        textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula)
-      else if (t.tipo == TipoTramo.especial || t.tipo == TipoTramo.torre)
-        '${t.cant > 1 ? '${numero(t.cant)} × ' : ''}${t.nombre.isEmpty ? t.tipo.titulo.toLowerCase() : t.nombre.toLowerCase()}',
-    for (final x in p.accesorios) '${x.tipo} ${x.modelo}'.trim(),
-    if (p.zocloAuto && p.piesInferiores(m) > 0) 'zoclo de aluminio',
-    p.incluirInstalacion ? 'instalación en ${p.ciudad}' : 'sin instalación',
-  ];
-  return _pulg('${partes.join(', ')}. Incluye ${incluye.toSet().join(', ')}.');
+/// Poppins no trae algunos signos: las pulgadas van como ” y lo que no exista se quita.
+String _limpio(String s, pw.Font f, pw.Context c) {
+  final font = f.getFont(c);
+  final t = s.replaceAll('″', '”').replaceAll('²', '2').replaceAll('−', '-');
+  return String.fromCharCodes(t.runes.where((r) => r == 10 || font.isRuneSupported(r)));
 }
 
-Future<Uint8List> _pdfCliente(Modelo m, Cotizacion cot, pw.MemoryImage? logo) async {
+/// $51,600 (sin centavos, como se cobra).
+String _pesos(double v) => '\$${numero(v.roundToDouble())}';
+
+/// Pagos en pesos cerrados; el último ajusta para que sumen el total.
+List<double> pagosRedondos(double total, List<double> porcentajes) {
+  final t = total.roundToDouble();
+  final out = [for (final x in porcentajes) (total * x).roundToDouble()];
+  if (out.isNotEmpty) out.last = t - out.sublist(0, out.length - 1).fold(0.0, (a, x) => a + x);
+  return out;
+}
+
+String _unidad(String u) => switch (u.toLowerCase()) {
+  '' || 'pz' => 'pza',
+  'ft²' => 'ft2',
+  'paquete' => 'paq',
+  _ => u,
+};
+
+Future<Uint8List> _pdfCliente(Modelo m, Cotizacion cot, pw.MemoryImage? logo, Uint8List? foto) async {
+  Future<ByteData> letra(String n) => rootBundle.load('assets/fuentes/Poppins_$n.ttf');
+  final letras = [await letra('400Regular'), await letra('700Bold'), await letra('900Black')];
+  // Interlineado amplio como en Excel; se aprieta (y al final se achica un poco la letra) solo si así cabe en una hoja.
+  late pw.Document amplio;
+  for (final (aire, tam) in [(1.0, 1.0), (0.5, 1.0), (0.15, 1.0), (0.1, 0.92), (0.0, 0.85)]) {
+    final doc = _hojaCliente(m, cot, logo, foto, letras, aire, tam);
+    if (aire == 1.0) amplio = doc;
+    if (doc.document.pdfPageList.pages.length == 1) return doc.save();
+  }
+  return amplio.save();
+}
+
+pw.Document _hojaCliente(Modelo m, Cotizacion cot, pw.MemoryImage? logo, Uint8List? foto, List<ByteData> letras, double aire, double tam) {
   final p = cot.proyecto;
   final pr = cot.precio;
-  final rango = p.rapido ? 0.10 : 0.05;
-  final doc = pw.Document(title: 'Precotización ${p.nombre}', author: 'HomeStyle');
-  final b = pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _gris);
-  final titulo = pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12, color: _gris);
-  const chico = pw.TextStyle(fontSize: 8.5, color: _gris);
-
-  pw.Widget seccion(String t) => pw.Padding(
-    padding: const pw.EdgeInsets.only(top: 14, bottom: 6),
-    child: pw.Text(t, style: titulo),
+  final [normal, bold, black] = [for (final x in letras) pw.Font.ttf(x)];
+  final doc = pw.Document(
+    title: '${p.esCotizacion ? 'Cotización' : 'Precotización'} ${p.cliente}'.trim(),
+    author: 'HomeStyle',
+    theme: pw.ThemeData.withFont(base: normal, bold: bold),
   );
-  pw.Widget dato(String a, String v) => pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 1.5),
-    child: pw.RichText(
-      text: pw.TextSpan(
-        children: [
-          pw.TextSpan(text: '$a: ', style: b),
-          pw.TextSpan(
-            text: v.isEmpty ? '-' : v,
-            style: const pw.TextStyle(color: _gris),
-          ),
-        ],
-      ),
+  final documento = p.esCotizacion ? 'cotización' : 'precotización';
+
+  pw.TextStyle n(double t, [PdfColor c = _texto]) => pw.TextStyle(font: normal, fontNormal: normal, fontSize: t * tam, color: c);
+  pw.TextStyle b(double t, [PdfColor c = _texto]) => pw.TextStyle(font: bold, fontNormal: bold, fontBold: bold, fontSize: t * tam, color: c);
+  pw.TextStyle k(double t, [PdfColor c = _negro]) => pw.TextStyle(font: black, fontNormal: black, fontBold: black, fontSize: t * tam, color: c);
+
+  /// Texto que escribió la persona: puede traer signos que la letra no tiene.
+  pw.Widget libre(String s, pw.TextStyle st, {pw.TextAlign? al}) => pw.Builder(
+    builder: (c) => pw.Text(_limpio(s, st.font!, c), style: st, textAlign: al),
+  );
+
+  pw.Widget seccion(String t) => pw.Text(t, style: k(11, _texto));
+  pw.Widget verde() => pw.Container(height: 2.4, color: _linea);
+
+  pw.Widget dato(String a, String v, {double ancho = 66}) => pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(vertical: 1),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(
+          width: ancho,
+          child: pw.Text('$a:', style: b(9)),
+        ),
+        pw.Expanded(child: libre(v, n(9, _negro))),
+      ],
     ),
   );
 
-  // Renglones del detalle: muebles, cubierta, extras.
-  final cubiertaNombre = m.extraLista('cubiertas').where((x) => x['id'] == p.cubierta.tipo).map((x) => x['nombre'] as String).firstOrNull;
-  final ftCubierta = p.tramosCubierta(m).fold(0.0, (a, t) => a + t.largo);
-  final filas = <List<String>>[
-    if (cot.precioMuebles > 0) [_descripcionMuebles(m, cot), 'PZ', '1', dinero(cot.precioMuebles), dinero(cot.precioMuebles)],
-    if (cot.precioCubierta > 0)
-      [
-        _pulg('Cubierta de ${cubiertaNombre ?? 'cubierta'}${ftCubierta > 0 ? ', ${numero(ftCubierta * 12)}" lineales aprox.' : ''}'),
-        'PZ',
-        '1',
-        dinero(cot.precioCubierta),
-        dinero(cot.precioCubierta),
-      ],
-    for (final x in cot.extras.lista)
-      [_pulg(x.concepto), x.unidad.isEmpty ? 'PZ' : x.unidad.toUpperCase(), numero(x.cantidad), dinero(x.tarifa), dinero(x.importe)],
+  pw.Widget caja({required double ancho, required pw.EdgeInsets padding, required pw.Widget child}) => pw.Container(
+    width: ancho,
+    padding: padding,
+    decoration: pw.BoxDecoration(
+      color: _caja,
+      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
+      border: pw.Border.all(color: PdfColors.grey500, width: 0.9),
+    ),
+    child: child,
+  );
+
+  // Renglones: muebles, cubierta y extras.
+  final cubierta = m.extraLista('cubiertas').where((x) => x['id'] == p.cubierta.tipo).map((x) => x['nombre'] as String).firstOrNull;
+  final noIncluye = noIncluyePdf(m, cot).trim();
+  final filas = <(String, String, double, double, double)>[
+    if (cot.precioMuebles > 0) (descripcionPdf(m, cot).trim(), 'pza', 1, cot.precioMuebles, cot.precioMuebles),
+    if (cot.precioCubierta > 0) (cubierta == null ? 'Cubierta' : 'Cubierta de ${nombreCubierta(cubierta)}.', 'pza', 1, cot.precioCubierta, cot.precioCubierta),
+    for (final x in cot.extras.lista) (x.concepto, _unidad(x.unidad), x.cantidad, x.tarifa, x.importe),
   ];
+
+  pw.Widget celda(pw.Widget w, pw.Alignment al) => pw.Container(alignment: al, padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2.5), child: w);
+  // "$" a la izquierda y la cantidad a la derecha, como el formato de contabilidad.
+  pw.Widget monto(double v, pw.TextStyle st) => pw.Row(
+    children: [
+      pw.Text('\$', style: st),
+      pw.Expanded(
+        child: pw.Text(dinero(v).replaceFirst('\$', ''), style: st, textAlign: pw.TextAlign.right),
+      ),
+    ],
+  );
+
+  final descripcion = n(8.5).copyWith(lineSpacing: 3.5 * aire);
+  final tabla = pw.Table(
+    columnWidths: const {
+      0: pw.FlexColumnWidth(5.1),
+      1: pw.FlexColumnWidth(0.8),
+      2: pw.FlexColumnWidth(0.9),
+      3: pw.FlexColumnWidth(1.75),
+      4: pw.FlexColumnWidth(1.75),
+    },
+    children: [
+      pw.TableRow(
+        repeat: true,
+        decoration: const pw.BoxDecoration(
+          border: pw.Border(
+            top: pw.BorderSide(color: _negro, width: 1.2),
+            bottom: pw.BorderSide(color: _negro, width: 1.2),
+          ),
+        ),
+        children: [
+          for (final t in ['DESCRIPCIÓN', 'U.M.', 'CANT', 'P. UNITARIO', 'IMPORTE'])
+            pw.Container(
+              alignment: pw.Alignment.center,
+              padding: const pw.EdgeInsets.symmetric(vertical: 0.5),
+              child: pw.Text(t, style: k(9.5)),
+            ),
+        ],
+      ),
+      for (final (d, u, c, pu, im) in filas)
+        pw.TableRow(
+          children: [
+            celda(libre(d, descripcion, al: pw.TextAlign.center), pw.Alignment.topCenter),
+            celda(pw.Text(u, style: n(9.5, _negro)), pw.Alignment.topCenter),
+            celda(pw.Text(numero(c), style: n(9.5, _negro)), pw.Alignment.topCenter),
+            celda(monto(pu, n(9.5, _negro)), pw.Alignment.topCenter),
+            celda(monto(im, n(9.5, _negro)), pw.Alignment.topCenter),
+          ],
+        ),
+      if (noIncluye.isNotEmpty)
+        pw.TableRow(
+          children: [
+            celda(libre(noIncluye, descripcion, al: pw.TextAlign.center), pw.Alignment.topCenter),
+            for (var i = 0; i < 4; i++) pw.SizedBox(),
+          ],
+        ),
+    ],
+  );
+
+  final pagos = pagosRedondos(pr.total, m.pagos);
+  final nombresPago = [
+    ('Anticipo de Fabricación', 'Requerido para el diseño final y compra de insumos.'),
+    ('Pago Pre-Entrega', 'Requerido un día previo a la logística de envío.'),
+    if (p.incluirInstalacion)
+      ('Finiquito contra Instalación', 'Pago contra entrega total del proyecto instalado.')
+    else
+      ('Finiquito contra Entrega', 'Pago contra entrega total del proyecto.'),
+  ];
+
+  final terminos = pw.RichText(
+    textAlign: pw.TextAlign.left,
+    text: pw.TextSpan(
+      style: n(8.5).copyWith(lineSpacing: 4 * aire),
+      children: [
+        for (final (a, v) in [
+          (
+            'Vigencia',
+            'Los precios y conceptos presentados en esta $documento tienen una vigencia de ${m.vigenciaDias} días naturales a partir de su '
+                'fecha de emisión. En caso de solicitar modificaciones posteriores en el diseño, las medidas finales del espacio o la '
+                'selección de materiales, el presupuesto se actualizará para reflejar con precisión dichos ajustes.',
+          ),
+          if (!p.esCotizacion) ('Precio estimado', 'El precio final se confirma con la visita de medición y el diseño del proyecto.'),
+          ('Límites de Obra', 'No se incluyen servicios de plomería, gas, instalaciones eléctricas ni acabados de yeso o pintura.'),
+          ('Políticas de Facturación', 'Las facturas deben ser solicitadas el mismo día de la compra enviando su CSF vigente.'),
+          ('Cambios en Diseño', 'Ajustes de dimensiones o materiales posteriores a la firma pueden incurrir en variaciones de precio.'),
+        ]) ...[
+          pw.TextSpan(
+            text: '$a: ',
+            style: b(8.5).copyWith(lineSpacing: 4 * aire),
+          ),
+          pw.TextSpan(text: '$v '),
+        ],
+        pw.TextSpan(text: '\n*Fecha de ${p.incluirInstalacion ? 'instalación' : 'entrega'} a partir de la fecha de contratación, de 5 a 6 semanas.'),
+      ],
+    ),
+  );
+
+  pw.Widget firma(String t, [String? abajo]) => pw.SizedBox(
+    width: 215,
+    child: pw.Column(
+      children: [
+        pw.Container(height: 1.2, color: _negro),
+        pw.SizedBox(height: 2),
+        pw.Text(t, style: k(9.5)),
+        if (abajo != null) pw.Text(abajo, style: n(9, _negro)),
+      ],
+    ),
+  );
 
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.letter,
-      margin: const pw.EdgeInsets.fromLTRB(40, 32, 40, 32),
-      footer: (c) => pw.Row(
-        children: [
-          pw.Text('HomeStyle · Precotización preliminar', style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600)),
-          pw.Spacer(),
-          pw.Text('Página ${c.pageNumber} de ${c.pagesCount}', style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600)),
-        ],
-      ),
+      margin: const pw.EdgeInsets.fromLTRB(28, 22, 28, 22),
+      footer: (c) => c.pagesCount < 2
+          ? pw.SizedBox()
+          : pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Text('Página ${c.pageNumber} de ${c.pagesCount}', style: n(7, _apagado)),
+            ),
       build: (_) => [
-        // Encabezado: logo y datos a la izquierda; recuadro de precotización a la derecha.
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
@@ -272,127 +401,91 @@ Future<Uint8List> _pdfCliente(Modelo m, Cotizacion cot, pw.MemoryImage? logo) as
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  if (logo != null)
-                    pw.Image(logo, width: 170)
-                  else
-                    pw.Text(
-                      'Homestyle',
-                      style: pw.TextStyle(fontSize: 26, fontWeight: pw.FontWeight.bold, color: _verde),
+                  if (logo != null) pw.Image(logo, width: 130) else pw.Text('Homestyle', style: k(24, _verde)),
+                  pw.SizedBox(height: 3),
+                  pw.Text('Transervi S.A. de C.V.', style: k(8.5)),
+                  pw.SizedBox(height: 2),
+                  for (final x in ['Villahermosa No. 1200, Col. Guajardo', 'C.P. 21050, Mexicali, Baja California, México', 'RFC: TRA0804012B6'])
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.only(bottom: 2),
+                      child: pw.Text(x, style: n(8.5)),
                     ),
-                  pw.SizedBox(height: 8),
-                  pw.Text('Villahermosa No. 1200, Col. Guajardo', style: chico),
-                  pw.Text('C.P. 21050, Mexicali, Baja California, México', style: chico),
-                  pw.Text('Teléfono: (686) 290 6481 · Whatsapp: (686) 347 9000', style: chico),
-                  pw.Text('contacto@homestylemx.com', style: const pw.TextStyle(fontSize: 8.5, color: PdfColors.blue800)),
-                ],
-              ),
-            ),
-            pw.Container(
-              width: 210,
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                color: _grisClaro,
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                border: pw.Border.all(color: PdfColors.grey400),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Center(
-                    child: pw.Text(
-                      'PRECOTIZACIÓN',
-                      style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: _gris),
+                  pw.RichText(
+                    text: pw.TextSpan(
+                      style: n(8.5),
+                      children: [
+                        pw.TextSpan(text: 'Teléfono: ', style: b(8.5)),
+                        const pw.TextSpan(text: '(686) 290 6481    '),
+                        pw.TextSpan(text: 'Whatsapp: ', style: b(8.5)),
+                        const pw.TextSpan(text: '(686) 347 9000'),
+                      ],
                     ),
                   ),
-                  pw.SizedBox(height: 8),
-                  dato('Fecha', fecha(DateTime.now())),
-                  dato('Vigencia', '${m.vigenciaDias} días'),
-                  if (p.nombre.isNotEmpty)
-                    pw.RichText(
-                      text: pw.TextSpan(
+                  pw.SizedBox(height: 2),
+                  pw.UrlLink(
+                    destination: 'mailto:contacto@homestyle.mx',
+                    child: pw.Text(
+                      'Correo: contacto@homestyle.mx',
+                      style: n(8.5, const PdfColor.fromInt(0xFF0563C1)).copyWith(decoration: pw.TextDecoration.underline),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 38, right: 8),
+              child: caja(
+                ancho: 238,
+                padding: const pw.EdgeInsets.fromLTRB(11, 3, 11, 9),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Center(child: pw.Text(p.esCotizacion ? 'COTIZACIÓN' : 'PRECOTIZACIÓN', style: k(14))),
+                    pw.Text('Fecha: ${fecha(DateTime.now())}', style: b(11, _negro)),
+                    if (p.folio.isNotEmpty || p.nombre.isNotEmpty) ...[
+                      pw.SizedBox(height: 2),
+                      pw.Row(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.TextSpan(text: 'Proyecto: ', style: b),
-                          pw.TextSpan(
-                            text: p.nombre,
-                            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _verde),
-                          ),
+                          pw.Text(p.folio.isNotEmpty ? 'No. De proyecto: ' : 'Proyecto: ', style: b(11, _negro)),
+                          pw.Expanded(child: libre(p.folio.isNotEmpty ? p.folio : p.nombre, b(11, _verde))),
                         ],
                       ),
-                    ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 6),
+        verde(),
+        pw.SizedBox(height: 5),
+        seccion('INFORMACIÓN DEL CLIENTE Y PROYECTO'),
+        pw.SizedBox(height: 4),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(child: pw.Column(children: [dato('Cliente', p.cliente), dato('Dirección', p.direccion), dato('Teléfono', p.telefono)])),
+            pw.SizedBox(width: 14),
+            pw.Expanded(
+              child: pw.Column(
+                children: [
+                  dato('Método de Pago', p.metodoPago, ancho: 96),
+                  dato('Requiere Factura', p.requiereFactura ? 'Sí' : 'No', ancho: 96),
+                  dato('Producto', '${productoCliente(p)}${cot.precioCubierta > 0 ? ' y Cubierta' : ''}', ancho: 96),
                 ],
               ),
             ),
           ],
         ),
-        pw.SizedBox(height: 10),
-        pw.Container(height: 3, color: _verde),
-        seccion('INFORMACIÓN DEL CLIENTE Y PROYECTO'),
-        pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Expanded(
-              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [dato('Cliente', p.cliente), dato('Producto', p.producto)]),
-            ),
-            pw.Expanded(
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [dato('Lugar de instalación', p.ciudad), dato('Instalación', p.incluirInstalacion ? 'Incluida' : 'No incluida')],
-              ),
-            ),
-          ],
-        ),
-        pw.SizedBox(height: 10),
-        // Aviso de precotización, claro pero sin alarmar.
-        pw.Container(
-          padding: const pw.EdgeInsets.all(10),
-          decoration: const pw.BoxDecoration(color: _verdeSuave, borderRadius: pw.BorderRadius.all(pw.Radius.circular(6))),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                'Esta es una precotización',
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: _gris),
-              ),
-              pw.SizedBox(height: 3),
-              pw.Text(
-                'Es un precio estimado para que conozcas la inversión aproximada de tu proyecto. El precio final se confirma '
-                'con la visita de medición y el diseño, y puede ajustarse según las medidas reales y los materiales que elijas.',
-                style: const pw.TextStyle(fontSize: 9, color: _gris),
-              ),
-              pw.SizedBox(height: 4),
-              pw.Text(
-                'Rango estimado antes de IVA: ${dinero(pr.subtotal * (1 - rango))} a ${dinero(pr.subtotal * (1 + rango))}',
-                style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: _gris),
-              ),
-            ],
-          ),
-        ),
+        pw.SizedBox(height: 4),
         seccion('DETALLE DEL PROYECTO'),
-        pw.TableHelper.fromTextArray(
-          headers: ['DESCRIPCIÓN', 'U.M.', 'CANT', 'P. UNITARIO', 'IMPORTE'],
-          data: filas,
-          border: null,
-          headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9.5, color: _gris),
-          headerDecoration: const pw.BoxDecoration(
-            border: pw.Border(
-              top: pw.BorderSide(color: _gris, width: 0.8),
-              bottom: pw.BorderSide(color: _gris, width: 0.8),
-            ),
-          ),
-          cellStyle: const pw.TextStyle(fontSize: 9, color: _gris),
-          cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-          columnWidths: {
-            0: const pw.FlexColumnWidth(5),
-            1: const pw.FlexColumnWidth(0.8),
-            2: const pw.FlexColumnWidth(0.8),
-            3: const pw.FlexColumnWidth(1.6),
-            4: const pw.FlexColumnWidth(1.6),
-          },
-          cellAlignments: {1: pw.Alignment.center, 2: pw.Alignment.center, 3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight},
-          headerAlignments: {0: pw.Alignment.center, 1: pw.Alignment.center, 2: pw.Alignment.center, 3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight},
-        ),
-        pw.Container(height: 3, color: _verde),
-        pw.SizedBox(height: 12),
+        pw.SizedBox(height: 3),
+        tabla,
+        pw.SizedBox(height: 3),
+        verde(),
+        pw.SizedBox(height: 7),
         pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
@@ -400,95 +493,89 @@ Future<Uint8List> _pdfCliente(Modelo m, Cotizacion cot, pw.MemoryImage? logo) as
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text('ESQUEMA DE PAGOS', style: titulo),
-                  pw.SizedBox(height: 6),
-                  for (var i = 0; i < pr.montosPagos.length; i++)
+                  seccion('ESQUEMA DE PAGOS'),
+                  pw.SizedBox(height: 5),
+                  for (var i = 0; i < pagos.length; i++) ...[
                     pw.Padding(
-                      padding: const pw.EdgeInsets.only(bottom: 4),
+                      padding: const pw.EdgeInsets.only(left: 7),
                       child: pw.Text(
-                        '${i + 1}. ${['Anticipo de fabricación', 'Pago pre-entrega', 'Finiquito contra instalación'].elementAtOrNull(i) ?? 'Pago ${i + 1}'} '
-                        '(${numero(m.pagos[i] * 100)}%): ${dinero(pr.montosPagos[i])}',
-                        style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: _gris),
+                        '${i + 1}.  ${nombresPago.elementAtOrNull(i)?.$1 ?? 'Pago ${i + 1}'} (${numero(m.pagos[i] * 100)}%): ${_pesos(pagos[i])} pesos',
+                        style: b(9.5),
                       ),
                     ),
-                  pw.SizedBox(height: 2),
-                  pw.Text('Montos de referencia sobre el total estimado.', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.only(left: 15, top: 1, bottom: 3),
+                      child: pw.Text(nombresPago.elementAtOrNull(i)?.$2 ?? '', style: n(8.5, _apagado)),
+                    ),
+                  ],
                 ],
               ),
             ),
-            pw.SizedBox(width: 16),
-            pw.Container(
-              width: 220,
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                color: _grisClaro,
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
-                border: pw.Border.all(color: PdfColors.grey400),
-              ),
+            pw.SizedBox(width: 12),
+            caja(
+              ancho: 240,
+              padding: const pw.EdgeInsets.fromLTRB(8, 10, 8, 6),
               child: pw.Column(
                 children: [
                   for (final (a, v) in [
-                    ('Importe', dinero(pr.subtotal + p.descuento)),
-                    if (p.descuento != 0) ('(-) Descuento', dinero(p.descuento)),
-                    ('Sub-Total', dinero(pr.subtotal)),
-                    ('I.V.A. (${numero(p.tasaIva * 100)}%)', dinero(pr.iva)),
+                    ('Importe:', pr.subtotal + p.descuento),
+                    ('(-) Promoción:', p.descuento == 0 ? null : p.descuento),
+                    ('Sub-Total:', pr.subtotal),
+                    ('I.V.A. (${numero(p.tasaIva * 100)}%):', pr.iva),
                   ])
                     pw.Padding(
-                      padding: const pw.EdgeInsets.symmetric(vertical: 2),
+                      padding: const pw.EdgeInsets.only(bottom: 1),
                       child: pw.Row(
                         children: [
-                          pw.Expanded(child: pw.Text(a, style: b)),
-                          pw.Text(v, style: b),
+                          pw.SizedBox(
+                            width: 95,
+                            child: pw.Text(a, style: b(10.5, _negro), textAlign: pw.TextAlign.right),
+                          ),
+                          pw.SizedBox(width: 12),
+                          pw.Expanded(child: v == null ? pw.SizedBox() : monto(v, b(10.5, _negro))),
                         ],
                       ),
                     ),
-                  pw.Divider(color: _gris, thickness: 0.6),
-                  pw.Text(
-                    'TOTAL ESTIMADO: ${dinero(pr.total)}',
-                    style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: _verde),
-                  ),
+                  pw.Container(height: 0.9, color: _negro, margin: const pw.EdgeInsets.symmetric(vertical: 3)),
+                  pw.Text('TOTAL, NETO: ${_pesos(pr.total)} pesos', style: b(12.5, _verde)),
                 ],
               ),
             ),
           ],
         ),
-        seccion('CONDICIONES DE LA PRECOTIZACIÓN'),
-        for (final (a, v) in [
-          ('Vigencia', 'Los precios tienen una vigencia de ${m.vigenciaDias} días naturales a partir de la fecha de emisión.'),
-          ('Precio final', 'Se confirma con la cotización formal, después de la visita de medición y el diseño del proyecto.'),
-          ('Límites de obra', 'No incluye servicios de plomería, gas, instalaciones eléctricas ni acabados de yeso o pintura.'),
-          ('Facturación', 'Si requieres factura, solicítala el mismo día de la compra con tu CSF vigente.'),
-        ])
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(bottom: 3),
-            child: pw.RichText(
-              text: pw.TextSpan(
-                children: [
-                  pw.TextSpan(
-                    text: '$a: ',
-                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _gris),
-                  ),
-                  pw.TextSpan(
-                    text: v,
-                    style: const pw.TextStyle(fontSize: 8.5, color: _gris),
-                  ),
-                ],
+        pw.SizedBox(height: 6 + 10 * aire),
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              flex: 57,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [seccion('TÉRMINOS Y CONDICIONES DE VENTA'), pw.SizedBox(height: 5), terminos],
               ),
             ),
-          ),
-        pw.SizedBox(height: 16),
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          decoration: const pw.BoxDecoration(
-            border: pw.Border(left: pw.BorderSide(color: _verde, width: 4)),
-          ),
-          child: pw.Text(
-            'Siguiente paso: agenda tu visita de medición para recibir tu cotización formal.',
-            style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: _gris),
-          ),
+            if (foto != null) ...[
+              pw.SizedBox(width: 14),
+              pw.Expanded(
+                flex: 41,
+                child: pw.Container(
+                  alignment: pw.Alignment.topCenter,
+                  constraints: pw.BoxConstraints(maxHeight: 190 * tam),
+                  child: pw.Image(pw.MemoryImage(foto), fit: pw.BoxFit.contain),
+                ),
+              ),
+            ],
+          ],
+        ),
+        // Firmas: al pie de la hoja, sin separarse.
+        pw.SizedBox(height: 28 + 16 * aire),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [firma('Firma de Conformidad del Cliente', 'NI / Identificación'), firma('Firma Autorización de Home STYLE')],
         ),
       ],
     ),
   );
-  return doc.save();
+  return doc;
 }

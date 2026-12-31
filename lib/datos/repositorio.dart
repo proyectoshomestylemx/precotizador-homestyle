@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import 'proyecto.dart';
 class Repositorio {
   static const _kModelo = 'modelo_json';
   static const _kProyectos = 'proyectos_json';
+  static const _kFoto = 'foto_';
 
   late SharedPreferences _prefs;
   late Modelo modelo;
@@ -18,6 +20,7 @@ class Repositorio {
 
   Future<void> iniciar() async {
     _prefs = await SharedPreferences.getInstance();
+    await _limpiarFotos();
     final base = await rootBundle.loadString('assets/modelo.json');
     modeloIncluido = Modelo.fromJson(jsonDecode(base));
     final guardado = _prefs.getString(_kModelo);
@@ -74,6 +77,48 @@ class Repositorio {
     }
     l.sort((a, b) => b.fecha.compareTo(a.fecha));
     return l;
+  }
+
+  // La foto del PDF va aparte de la cotización: así no se reescribe con cada tecla.
+  // Al borrar una cotización su foto se queda hasta el siguiente arranque, por si se deshace.
+
+  Uint8List? foto(String id) {
+    final s = _prefs.getString('$_kFoto$id');
+    if (s == null) return null;
+    try {
+      return base64Decode(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Regresa false si el equipo ya no tiene espacio.
+  Future<bool> guardarFoto(String id, Uint8List? bytes) async {
+    try {
+      return bytes == null ? await _prefs.remove('$_kFoto$id') : await _prefs.setString('$_kFoto$id', base64Encode(bytes));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Quita las fotos de cotizaciones que ya no existen.
+  Future<void> _limpiarFotos() async {
+    final fotos = _prefs.getKeys().where((k) => k.startsWith(_kFoto)).toList();
+    if (fotos.isEmpty) return;
+    final ids = <String>{};
+    final s = _prefs.getString(_kProyectos);
+    if (s != null) {
+      try {
+        for (final j in jsonDecode(s) as List) {
+          if (j is Map) ids.add('${j['id']}');
+        }
+      } catch (_) {
+        return; // si no se puede leer la lista, no se borra nada
+      }
+    }
+    for (final k in fotos) {
+      if (!ids.contains(k.substring(_kFoto.length))) await _prefs.remove(k);
+    }
   }
 
   static bool _es(dynamic j, String id) => j is Map && j['id'] == id;
