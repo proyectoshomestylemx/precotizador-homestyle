@@ -26,6 +26,9 @@ class Proyecto {
   String paquete;
   DateTime fecha;
   Acabado acabado;
+
+  /// Acabado de los superiores (null = el mismo de abajo); lo toman los muros nuevos.
+  Acabado? acabadoSuperiores;
   String ciudad;
   String unidad;
   String sistemaBisagras;
@@ -58,6 +61,7 @@ class Proyecto {
     this.paquete = '',
     DateTime? fecha,
     required this.acabado,
+    this.acabadoSuperiores,
     required this.ciudad,
     required this.unidad,
     this.sistemaBisagras = 'Estándar',
@@ -118,9 +122,30 @@ class Proyecto {
     return [
       for (final x in muros)
         if (x.largoCubierta(m) > 0) TramoCubierta(nombre: x.nombre, largo: x.largoCubierta(m) / 12),
-      for (final t in tramos.where((t) => t.tipo == TipoTramo.isla))
-        TramoCubierta(nombre: t.nombre.isEmpty ? 'Isla' : t.nombre, largo: t.largoPulg / 12, fondo: 3),
+      for (final x in muros)
+        if (x.barra != null && x.barra!.largo > 0) ..._cubiertaIsla(x.barra!.tramo('${x.nombre} · barra', x.cierre)),
+      for (final t in tramos.where((t) => t.tipo == TipoTramo.isla)) ..._cubiertaIsla(t),
     ];
+  }
+
+  /// Isla o barra: gabinete más el vuelo. Con desayunador, la cubierta de abajo no vuela y la de arriba va aparte.
+  static List<TramoCubierta> _cubiertaIsla(Tramo t) {
+    final n = t.nombre.isEmpty ? 'Isla' : t.nombre;
+    return [
+      TramoCubierta(nombre: n, largo: t.largoPulg / 12, fondo: (t.fondo + (t.segundoNivel ? 1.5 : t.vuelo)) / 12),
+      if (t.segundoNivel && t.fondoNivel > 0) TramoCubierta(nombre: '$n, desayunador', largo: t.largoPulg / 12, fondo: t.fondoNivel / 12),
+    ];
+  }
+
+  /// Aplica (o quita) un acabado propio a todos los superiores.
+  void ponerSuperiores(Acabado? a) {
+    acabadoSuperiores = a?.copia();
+    for (final x in muros) {
+      x.acabadoSuperior = a?.copia();
+    }
+    for (final t in tramos.where((t) => t.tipo == TipoTramo.superior)) {
+      t.acabado = a?.copia();
+    }
   }
 
   Map<String, dynamic> toJson() => {
@@ -131,6 +156,7 @@ class Proyecto {
     'paquete': paquete,
     'fecha': fecha.toIso8601String(),
     'acabado': acabado.toJson(),
+    'acabadoSuperiores': acabadoSuperiores?.toJson(),
     'ciudad': ciudad,
     'unidad': unidad,
     'sistemaBisagras': sistemaBisagras,
@@ -153,6 +179,8 @@ class Proyecto {
   factory Proyecto.fromJson(Map<String, dynamic> j) {
     // Versión 1.0 guardaba un solo "margen": pasa a contribución.
     final cadena = j['cadena'] != null ? CadenaComercial.fromJson(j['cadena']) : CadenaComercial(contribucion: (j['margen'] as num?)?.toDouble() ?? 0);
+    final muros = ((j['muros'] ?? []) as List).map((e) => Muro.fromJson(e)).toList();
+    final tramos = ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList();
     return Proyecto(
       id: j['id'],
       nombre: j['nombre'] ?? '',
@@ -161,6 +189,13 @@ class Proyecto {
       paquete: j['paquete'] ?? '',
       fecha: DateTime.tryParse(j['fecha'] ?? '') ?? DateTime.now(),
       acabado: Acabado.fromJson(j['acabado']),
+      // Antes solo se guardaba en cada muro.
+      acabadoSuperiores: j.containsKey('acabadoSuperiores')
+          ? (j['acabadoSuperiores'] == null ? null : Acabado.fromJson(j['acabadoSuperiores']))
+          : [
+              for (final x in muros) x.acabadoSuperior,
+              for (final t in tramos.where((t) => t.tipo == TipoTramo.superior)) t.acabado,
+            ].whereType<Acabado>().firstOrNull?.copia(),
       ciudad: j['ciudad'],
       unidad: j['unidad'],
       sistemaBisagras: j['sistemaBisagras'] ?? 'Estándar',
@@ -168,9 +203,9 @@ class Proyecto {
       horasDiseno: (j['horasDiseno'] as num?)?.toDouble(),
       // Antes el zoclo se cobraba como extra: si ya traía uno, no se duplica.
       zocloAuto: j['zocloAuto'] ?? ((j['extras']?['zoclo'] ?? 'ninguno') == 'ninguno'),
-      muros: ((j['muros'] ?? []) as List).map((e) => Muro.fromJson(e)).toList(),
+      muros: muros,
       closets: ((j['closets'] ?? []) as List).map((e) => Closet.fromJson(e)).toList(),
-      tramos: ((j['tramos'] ?? []) as List).map((e) => Tramo.fromJson(e)).toList(),
+      tramos: tramos,
       accesorios: ((j['accesorios'] ?? []) as List).map((e) => AccesorioElegido.fromJson(e)).toList(),
       cubierta: Cubierta.fromJson(j['cubierta']),
       extras: Extras.fromJson(j['extras']),
@@ -246,8 +281,16 @@ class Cotizacion {
     final linea = m.linea(p.acabado.linea);
     final hoja = linea == null ? null : m.precios['${linea.tipoPrecio} ${p.acabado.color}'];
     final cub = p.cubierta.automatica ? (Cubierta.fromJson(p.cubierta.toJson())..tramos = p.tramosCubierta(m)) : p.cubierta;
-    final ex = MotorExtras(m)
-        .calcular(p.extras, cub, piesInferiores: p.piesInferiores(m), precioHoja: hoja?.min ?? 0, pie2Hoja: hoja?.pie2 ?? 32, soportesL: d.soportesL, tuboPulg: d.tuboPulg, bridas: d.bridas);
+    final ex = MotorExtras(m).calcular(
+      p.extras,
+      cub,
+      piesInferiores: p.piesInferiores(m),
+      precioHoja: hoja?.min ?? 0,
+      pie2Hoja: hoja?.pie2 ?? 32,
+      soportesL: d.soportesL,
+      tuboPulg: d.tuboPulg,
+      bridas: d.bridas,
+    );
 
     final hayGabinetes = d.gabinetes.isNotEmpty || d.paneles.isNotEmpty || complementos.isNotEmpty;
     final conceptos = <Concepto>[];
@@ -329,6 +372,22 @@ class Paquete {
   const Paquete(this.id, this.nombre, this.descripcion, this.acabado, this.superiores, this.cierre, this.cubierta, this.zoclo);
 }
 
+bool esBlanco(Acabado a) => a.linea == 'Melam. Blanca' || RegExp(r'\b(Blanc[ao]|White)\b').hasMatch(a.color);
+
+/// Blanco para gabinetes: melamina blanca o MDF, con el blanco más económico de cada línea.
+List<(String, Acabado)> blancos(Modelo m) {
+  final out = <(String, Acabado)>[];
+  for (final (nombre, linea, marca, color) in const [
+    ('Blanco melamina', 'Melam. Blanca', 'BestBoard', 'Blanca de 3/4"'),
+    ('Blanco brillante', 'MDF HG', 'GIZIR', '6010 White de 3/4"'),
+    ('Blanco mate', 'MDF SM', 'GIZIR', 'S010 Super Matte White de 3/4"'),
+  ]) {
+    final mk = m.linea(linea)?.marcas.where((x) => x.nombre == marca && x.colores.contains(color)).firstOrNull;
+    if (mk != null) out.add((nombre, Acabado(linea: linea, marca: marca, color: color)));
+  }
+  return out;
+}
+
 List<Paquete> paquetes(Modelo m) {
   Acabado? ac(String linea, String marca, {String jal = 'Ninguna', String modelo = ''}) {
     final l = m.linea(linea);
@@ -356,6 +415,7 @@ List<Paquete> paquetes(Modelo m) {
 void aplicarPaquete(Modelo m, Proyecto p, Paquete k) {
   p.paquete = k.id;
   p.acabado = k.acabado.copia();
+  p.acabadoSuperiores = k.superiores?.copia();
   for (final t in p.tramos) {
     if (t.tipo != TipoTramo.panel) t.cierre = k.cierre;
     t.acabado = (t.tipo == TipoTramo.superior && k.superiores != null) ? k.superiores!.copia() : null;

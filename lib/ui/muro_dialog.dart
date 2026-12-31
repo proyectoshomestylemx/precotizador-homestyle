@@ -5,19 +5,11 @@ import '../motor/calculo.dart';
 import '../motor/muros.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
+import 'barra.dart';
 import 'estilo.dart';
 import 'extras_editor.dart';
 import 'formato.dart';
 import 'repisas.dart';
-
-const _colores = {
-  'inferior': Color(0xFFF4B99A),
-  'superior': Color(0xFFCDB7EE),
-  'esquinero': Color(0xFFA9D8EE),
-  'torre': Color(0xFFBFE3B0),
-  'hueco': Color(0xFFE9ECEF),
-  'repisa': Color(0xFFF6DC8A),
-};
 
 /// Cinta del muro: un renglón por altura, cada tramo de su color y ancho real.
 class CintaMuro extends StatelessWidget {
@@ -27,72 +19,11 @@ class CintaMuro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    Widget fila(String titulo, List<Segmento> segs) {
-      final total = segs.fold(0.0, (a, s) => a + s.ancho.clamp(0, 1e9));
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(titulo, style: Theme.of(context).textTheme.labelMedium),
-            const SizedBox(height: 2),
-            Container(
-              height: 40,
-              decoration: BoxDecoration(
-                border: Border.all(color: cs.onSurface, width: 1.2),
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: total <= 0
-                  ? const Center(child: Text('Captura la medida del muro'))
-                  : Row(
-                      children: [
-                        for (final (i, s) in segs.indexed)
-                          if (s.ancho > 0)
-                            Expanded(
-                              flex: (s.ancho * 10).round().clamp(1, 1 << 30),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: s.clase == 'esquina' ? cs.surfaceContainerHighest : (_colores[s.clase] ?? cs.surface),
-                                  border: i == segs.length - 1 ? null : Border(right: BorderSide(color: cs.onSurface, width: 1.2)),
-                                ),
-                                alignment: Alignment.center,
-                                padding: const EdgeInsets.symmetric(horizontal: 2),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${numero(s.ancho)}″',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13,
-                                          color: _colores.containsKey(s.clase) ? const Color(0xFF1B2530) : cs.onSurface,
-                                        ),
-                                      ),
-                                      Text(
-                                        s.nombre,
-                                        style: TextStyle(fontSize: 11, color: _colores.containsKey(s.clase) ? const Color(0xFF1B2530) : cs.onSurfaceVariant),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        fila('Arriba · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: false)),
-        fila('Abajo · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: true)),
+        FilaSegmentos('Arriba · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: false)),
+        FilaSegmentos('Abajo · ${numero(muro.largo)}″', muro.cinta(modelo, abajo: true)),
       ],
     );
   }
@@ -155,6 +86,7 @@ class _MuroEditorState extends State<_MuroEditor> {
           {for (final t in TipoPunta.values) t: t.titulo},
           (v) => _c(() {
             p.tipo = v;
+            p.arriba = ArribaPunta.automatico;
             if (v == TipoPunta.torre) {
               p
                 ..clave = 0
@@ -186,7 +118,15 @@ class _MuroEditorState extends State<_MuroEditor> {
         ],
         if (p.tipo == TipoPunta.hueco) ...[
           const SizedBox(height: 8),
-          CampoNum('Ancho del hueco', p.ancho, (v) => _c(() => p.ancho = v), sufijo: 'in'),
+          CampoNum(
+            'Ancho del hueco',
+            p.ancho,
+            (v) => _c(() {
+              p.ancho = v;
+              p.superiorMedida = true;
+            }),
+            sufijo: 'in',
+          ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -196,8 +136,49 @@ class _MuroEditorState extends State<_MuroEditor> {
             onChanged: (v) => _c(() => p.refri = v ?? false),
           ),
         ],
+        if (x.superiores && Muro.eligeArriba(p)) ...[const SizedBox(height: 8), ..._arriba(p)],
       ],
     );
+  }
+
+  /// Lo de arriba en esa misma punta, aparte de lo de abajo.
+  List<Widget> _arriba(Punta p) {
+    final m = widget.m;
+    final actual = x.arribaDe(m, p);
+    final hay = x.esquineroArriba(m) != null;
+    return [
+      desplegable<ArribaPunta>(
+        'Arriba en esa punta',
+        actual,
+        {
+          if (hay) ArribaPunta.esquinero: 'Esquinero de arriba (24″)',
+          if (hay) ArribaPunta.esquinaOtroMuro: 'Esquinero de arriba en el otro muro',
+          ArribaPunta.corrido: p.tipo == TipoPunta.nada ? 'Gabinetes hasta la pared' : 'Sin esquinero: gabinetes hasta la pared',
+          ArribaPunta.libre: p.tipo == TipoPunta.nada ? 'Espacio libre' : 'Sin esquinero: espacio libre',
+        },
+        (v) => _c(() {
+          p.arriba = v;
+          if (v == ArribaPunta.libre) p.libreArriba = 12;
+        }),
+      ),
+      if (actual == ArribaPunta.libre) ...[
+        const SizedBox(height: 8),
+        CampoNum(
+          'Espacio libre arriba',
+          x.anchoPunta(m, p, abajo: false),
+          (v) => _c(() {
+            p.arriba = ArribaPunta.libre;
+            p.libreArriba = v;
+          }),
+          sufijo: 'in',
+        ),
+      ],
+      if (!hay)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('No hay esquinero de arriba de ${numero(x.altoSuperior)}″ de alto.', style: Theme.of(context).textTheme.bodySmall),
+        ),
+    ];
   }
 
   @override
@@ -205,14 +186,7 @@ class _MuroEditorState extends State<_MuroEditor> {
     final m = widget.m;
     final rapido = widget.rapido;
     final tt = Theme.of(context).textTheme;
-    final tarjas = <int, String>{0: 'Sin tarja'};
-    for (final p in m.catalogo) {
-      final mt = RegExp(r'^SBA?(\d+)$').firstMatch(p.codigo.trim());
-      if (mt != null) {
-        final n = int.parse(mt.group(1)!);
-        tarjas[n] = n == 36 ? 'Tarja de 36″ (estándar)' : 'Tarja de $n″';
-      }
-    }
+    final tarjas = opcionesTarja(m);
     final previa = desp.desglosar(x.tramos(m), widget.acabado);
     Widget zona(String t, [String? ayuda]) => Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 6),
@@ -235,8 +209,19 @@ class _MuroEditorState extends State<_MuroEditor> {
       const SizedBox(height: 12),
       CintaMuro(modelo: m, muro: x),
       for (final a in x.avisos(m)) Text('• $a', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      zona('¿Qué hay en cada punta?', 'En una esquina, el esquinero se cobra en un solo muro; en el otro marca que va en el otro muro.'),
-      filaCampos([_punta('Punta izquierda', x.izquierda), _punta('Punta derecha', x.derecha)]),
+      zona(
+        '¿Qué hay en cada punta?',
+        'En una esquina, el esquinero se cobra en un solo muro; en el otro marca que va en el otro muro. Lo de arriba se elige aparte.',
+      ),
+      // En el celular, una punta debajo de la otra para que las opciones se lean completas.
+      if (MediaQuery.of(context).size.width < 600) ...[
+        _punta('Punta izquierda', x.izquierda),
+        const SizedBox(height: 18),
+        _punta('Punta derecha', x.derecha),
+      ] else
+        filaCampos([_punta('Punta izquierda', x.izquierda), _punta('Punta derecha', x.derecha)]),
+      zona('Barra', 'Para una barra que comparte pared. La isla se agrega aparte, en el paso 2.'),
+      EditorBarra(modelo: m, muro: x, acabado: widget.acabado, rapido: rapido, onCambio: _c),
       zona('Abajo'),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
@@ -355,14 +340,6 @@ class _MuroEditorState extends State<_MuroEditor> {
           value: x.ajustesAuto,
           onChanged: (v) => _c(() => x.ajustesAuto = v),
         ),
-        if (x.superiores && x.puntas.any((pt) => pt.tipo == TipoPunta.esquinero || pt.tipo == TipoPunta.esquinaOtroMuro))
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: const Text('Esquinero de arriba (EW24, ocupa 24″ en cada muro)'),
-            value: x.esquineroSuperior,
-            onChanged: (v) => _c(() => x.esquineroSuperior = v),
-          ),
         if (x.superiores)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

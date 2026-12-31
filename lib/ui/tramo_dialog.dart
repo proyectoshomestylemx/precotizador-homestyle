@@ -6,6 +6,7 @@ import '../motor/calculo.dart';
 import '../motor/especial.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
+import 'barra.dart';
 import 'formato.dart';
 import 'repisas.dart';
 
@@ -89,6 +90,21 @@ class _TramoEditorState extends State<_TramoEditor> {
       ),
       const SizedBox(height: 12),
       if (lineal) ...[_numField(_ancho, 'Largo neto (pulgadas)', () => setState(() => t.largoPulg = _n(_ancho))), const SizedBox(height: 12)],
+      if (t.tipo == TipoTramo.isla) ...[
+        CintaIsla(modelo: m, tramo: t),
+        const SizedBox(height: 10),
+        desplegable<double>('Fondo del gabinete', t.fondo, {24.0: '24″', 12.0: '12″'}, (v) {
+          setState(() {
+            t.fondo = v;
+            if (v < 24) {
+              t
+                ..tarja = 0
+                ..parrilla = 0
+                ..cajoneras = 0;
+            }
+          });
+        }),
+      ],
       if (t.tipo == TipoTramo.inferior)
         desplegable<double>('Fondo', t.fondo, {
           24: '24" (estándar)',
@@ -117,21 +133,41 @@ class _TramoEditorState extends State<_TramoEditor> {
           ],
         ),
       ],
-      if (t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla) ...[
+      if (t.tipo == TipoTramo.isla && t.fondo < 24)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('Para tarja, parrilla o cajoneras, la isla debe ser de 24″.', style: Theme.of(context).textTheme.bodySmall),
+        )
+      else if (t.tipo == TipoTramo.inferior || t.tipo == TipoTramo.isla) ...[
         const SizedBox(height: 12),
         Row(
           children: [
             Expanded(child: desplegable<int>('Tarja', t.tarja, tarjas, (v) => setState(() => t.tarja = v))),
             const SizedBox(width: 10),
-            Expanded(child: _contador('Cajoneras 18"', t.cajoneras, (v) => setState(() => t.cajoneras = v))),
+            Expanded(child: desplegable<int>('Parrilla', t.parrilla, opcionesParrilla, (v) => setState(() => t.parrilla = v))),
           ],
         ),
+        const SizedBox(height: 12),
+        _contador('Cajoneras de ${numero(t.anchoCajonera)}″', t.cajoneras, (v) => setState(() => t.cajoneras = v)),
         if (t.tipo == TipoTramo.inferior) ...[
           const SizedBox(height: 12),
           _contador('Esquineros 36" × 36"', t.esquineros, (v) => setState(() => t.esquineros = v)),
         ],
       ],
       if (t.tipo == TipoTramo.isla) ...[
+        ...camposNivel(
+          nivel: t.segundoNivel,
+          alto: t.altoNivel,
+          fondo: t.fondoNivel,
+          vuelo: t.vuelo,
+          onChanged: ({nivel, alto, fondo, vuelo}) => setState(() {
+            t
+              ..segundoNivel = nivel ?? t.segundoNivel
+              ..altoNivel = alto ?? t.altoNivel
+              ..fondoNivel = fondo ?? t.fondoNivel
+              ..vuelo = vuelo ?? t.vuelo;
+          }),
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Panel trasero (vista)'),
@@ -184,6 +220,40 @@ class _TramoEditorState extends State<_TramoEditor> {
             Expanded(child: _contador('Tubos para colgar', t.tubos, (v) => setState(() => t.tubos = v))),
           ],
         ),
+      ],
+      if (t.tipo == TipoTramo.refri) ...[
+        Center(child: DibujoRefri(tramo: t)),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(child: _numField(_ancho, 'Ancho del refri (pulg)', () => setState(() => t.largoPulg = _n(_ancho)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_alto, 'Alto total (pulg)', () => setState(() => t.alto = _n(_alto)))),
+            const SizedBox(width: 10),
+            Expanded(child: _numField(_fondo, 'Fondo (pulg)', () => setState(() => t.fondo = _n(_fondo)))),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: desplegable<double>('Gabinete de encima', t.altoSuperiorRefri, {
+                0: 'Sin gabinete',
+                for (final a in [12.0, 15.0, 18.0, 21.0, 24.0]) a: a == 18 ? '18″ (estándar)' : '${numero(a)}″',
+              }, (v) => setState(() => t.altoSuperiorRefri = v)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: desplegable<int>('Costados', t.costados, const {
+                2: '2 (estándar)',
+                1: '1, el otro va a pared',
+                0: 'Sin costados',
+              }, (v) => setState(() => t.costados = v)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _numField(_cant, 'Cantidad', () => setState(() => t.cant = _n(_cant))),
       ],
       if (t.tipo == TipoTramo.complemento) ...[
         desplegable<int>('Tipo', t.clave, const {338: 'Zoclo de aluminio', 340: 'Ajuste', 341: 'Vista'}, (v) => setState(() => t.clave = v)),

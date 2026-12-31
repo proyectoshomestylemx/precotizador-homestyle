@@ -12,12 +12,14 @@ import 'package:precotizador_hs/datos/proyecto.dart';
 import 'package:precotizador_hs/datos/repositorio.dart';
 import 'package:precotizador_hs/motor/muros.dart';
 import 'package:precotizador_hs/motor/tramos.dart';
+import 'package:precotizador_hs/ui/barra.dart';
 import 'package:precotizador_hs/ui/estilo.dart';
 import 'package:precotizador_hs/ui/inicio.dart';
 import 'package:precotizador_hs/ui/muro_dialog.dart';
 import 'package:precotizador_hs/ui/proyecto_page.dart';
 import 'package:precotizador_hs/ui/repisas.dart';
 import 'package:precotizador_hs/ui/resumen.dart';
+import 'package:precotizador_hs/ui/tramo_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _fuentes() async {
@@ -133,7 +135,7 @@ void main() {
     await ver(ProyectoPage(repo: repo, proyecto: Proyecto.nuevo(m)));
     Finder junto(String texto, Type tipo) => find.ancestor(of: find.text(texto), matching: find.byType(tipo));
     await foto('forma', [find.text('Cocina: ¿qué forma tiene?'), find.text('En U (3 muros)')], margen: 14);
-    await foto('sueltos', [find.text('Isla, torres, clósets y muebles sueltos'), find.text('Maletero')], margen: 14);
+    await foto('sueltos', [find.text('Isla, torres y muebles sueltos'), find.text('Maletero')], margen: 14);
 
     await ver(ProyectoPage(repo: repo, proyecto: p));
     await foto('modo', [find.text('Cocina en L'), find.byType(SegmentedButton<String>)]);
@@ -164,8 +166,21 @@ void main() {
       (
         p.muros.last,
         {
-          'puntas': [find.text('¿Qué hay en cada punta?'), junto('Punta izquierda', InputDecorator)],
+          'puntas': [find.text('¿Qué hay en cada punta?'), junto('Arriba en esa punta', InputDecorator).last],
           'repisas': [find.byType(TarjetaRepisa)],
+        },
+      ),
+      (
+        Muro(
+          nombre: 'Muro A',
+          largo: 132,
+          derecha: Punta(tipo: TipoPunta.esquinero, arriba: ArribaPunta.corrido),
+          altoSuperior: 36,
+          barra: Barra(derecha: false, largo: 72, tarja: 36, segundoNivel: true),
+        ),
+        {
+          'esquinero': [find.text('Medida total, de pared a pared'), junto('Arriba en esa punta', InputDecorator).last],
+          'barra': [find.text('Este muro lleva barra'), junto('Fondo del desayunador', TextField)],
         },
       ),
     ]) {
@@ -174,6 +189,47 @@ void main() {
       await t.pumpAndSettle();
       for (final e in partes.entries) {
         await foto(e.key, e.value, margen: e.key == 'repisas' ? 6 : 16);
+      }
+    }
+
+    // Isla y torre de refrigerador.
+    for (final (nombre, tramo, fin) in [
+      ('isla', Tramo(tipo: TipoTramo.isla, nombre: 'Isla', largoPulg: 84, parrilla: 30, segundoNivel: true).estandar(), 'Fondo del desayunador'),
+      ('refri', Tramo(tipo: TipoTramo.refri, nombre: 'Torre de refrigerador', largoPulg: 36, alto: 90), 'Costados'),
+    ]) {
+      await ver(const Scaffold());
+      editarTramo(t.element(find.byType(Scaffold)), m, tramo, p.acabado);
+      await t.pumpAndSettle();
+      await foto(nombre, [nombre == 'isla' ? find.byType(CintaIsla) : find.byType(DibujoRefri), junto(fin, InputDecorator)], margen: 16);
+    }
+
+    if (Platform.environment['REVISION'] == null) return;
+    // Solo para revisar a ojo: las cuatro formas, por los dos lados.
+    var i = 0;
+    for (final f in FormaBarra.values) {
+      for (final der in [false, true]) {
+        await ver(
+          Scaffold(
+            body: Column(
+              children: [
+                for (final fondo in [24.0, 12.0])
+                  for (final esq in [false, true])
+                    PlantaMuro(
+                      modelo: m,
+                      muro: Muro(
+                        nombre: 'Muro ${f.name}',
+                        largo: 150,
+                        altoSuperior: 36,
+                        izquierda: Punta(tipo: der ? TipoPunta.esquinero : TipoPunta.nada),
+                        derecha: Punta(tipo: der ? TipoPunta.nada : TipoPunta.hueco),
+                        barra: Barra(forma: f, derecha: der, fondo: fondo, largo: 70, largoVuelta: 80, esquinero: esq, segundoNivel: esq),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        );
+        await foto('zz${i++}', [find.byType(PlantaMuro).first, find.byType(PlantaMuro).last]);
       }
     }
   });
