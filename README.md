@@ -62,6 +62,7 @@ Por eso el Excel en blanco muestra $11,449.70 para esta prueba. La app no agrega
   redondeadas × 1.5. El precio por gabinete de la hoja COT usa otra fórmula; la app sigue el
   resumen (RDC), que es el que llega a la cotización.
 - Las jaladeras sin precio en la lista (por ejemplo, algunos modelos HandyHome) cuentan como $0.
+- La "Gola de melamina" no viene en el Excel: la app la agrega y toma siempre el precio de la "Gola Tipo C Negra".
   La app muestra un aviso.
 
 ## Actualizar precios (el "modelo")

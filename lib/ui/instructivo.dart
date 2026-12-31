@@ -229,7 +229,7 @@ const instructivo = <Capitulo>[
     ),
     Opcion('Color de los gabinetes inferiores', 'También es el color de las torres, la barra y la isla.'),
     Opcion('Línea, Marca y Color', 'El material de los frentes. Para blanco, elige la marca BestBoard y el color "Blanca".'),
-    Opcion('Jaladera', 'Ninguna, HandyHome o Integrada, y su modelo.'),
+    Opcion('Jaladera', 'Ninguna, HandyHome o Integrada, y su modelo. La Gola de melamina va sin perfil y cuesta lo mismo que la Gola Tipo C Negra.'),
     Opcion('Sistema de cierre', 'Sencillo o lento, para puertas y cajones de todo el proyecto.'),
     Opcion('Zoclo de aluminio', 'La tira de abajo de los muebles. Apágalo si no la lleva.', Icons.toggle_on_outlined),
   ]),
