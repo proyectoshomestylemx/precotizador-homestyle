@@ -136,6 +136,7 @@ String _exterior(Proyecto p) {
 
 String _jaladera(Acabado a) => switch (a.jaladera) {
   'Ninguna' => 'sistema push to open',
+  'Integrada' when a.modeloJaladera == Modelo.golaMelamina => 'gola de melamina',
   'Integrada' =>
     a.modeloJaladera.startsWith('Gola')
         ? 'sistema gola${a.modeloJaladera.toLowerCase().contains('negr') ? ' negro' : ''}'

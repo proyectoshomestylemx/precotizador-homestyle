@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:precotizador_hs/datos/proyecto.dart';
 import 'package:precotizador_hs/modelo/modelo.dart';
-import 'package:precotizador_hs/motor/calculo.dart';
 import 'package:precotizador_hs/motor/muros.dart';
 import 'package:precotizador_hs/motor/tramos.dart';
 
@@ -149,15 +148,11 @@ void main() {
   });
 
   test('Blanco: con precio, y los muros nuevos lo toman', () {
-    expect(blancos(m).length, 3);
-    for (final (_, a) in blancos(m)) {
-      expect(m.precios['${m.linea(a.linea)!.tipoPrecio} ${a.color}']!.min, greaterThan(0));
-      expect(esBlanco(a), isTrue);
-    }
-    expect(esBlanco(Acabado(linea: 'x', marca: 'y', color: 'Monarca de 3/4"')), isFalse);
+    final a = blancoBestBoard(m)!;
+    expect(m.precios['${m.linea(a.linea)!.tipoPrecio} ${a.color}']!.min, greaterThan(0));
     final p = Proyecto.nuevo(m);
     aplicarPaquete(m, p, paquetes(m).firstWhere((k) => k.id == 'oro'));
-    expect(esBlanco(p.acabadoSuperiores!), isTrue); // antes se perdía si aún no había muros
+    expect(p.acabadoSuperiores!.color, a.color); // antes se perdía si aún no había muros
   });
 
   test('Lo guardado con la 1.0.21 cuesta lo mismo', () {

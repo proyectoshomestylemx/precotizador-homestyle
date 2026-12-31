@@ -41,6 +41,7 @@ void main() {
       }
 
       await tocar(find.text('Muro A').first);
+      await tocar(find.text('Barra'));
       await t.scrollUntilVisible(find.text('Este muro lleva barra'), 200, scrollable: find.byType(Scrollable).last);
       await tocar(find.text('Este muro lleva barra'));
       await tocar(find.text('Sale y da vuelta'));
@@ -49,14 +50,30 @@ void main() {
       expect(p.muros.single.barra!.derecha, isFalse); // la derecha ya tiene esquinero
       expect(find.byType(PlantaMuro), findsOneWidget);
 
-      await tocar(find.text('Blancos'));
-      expect(esBlanco(p.muros.single.acabadoSuperior!), isTrue);
+      // Primero el color de los superiores y después el de los inferiores.
+      double y(String x) => t.getTopLeft(find.text(x)).dy;
+      expect(y('Color de los gabinetes superiores'), lessThan(y('Color de los gabinetes inferiores')));
+      await tocar(find.text('Otro color'));
+      expect(p.muros.single.acabadoSuperior!.marca, 'BestBoard');
+      expect(p.muros.single.acabadoSuperior!.linea, 'Melam. Blanca');
       expect(find.text('Superiores blancos'), findsOneWidget);
-      await tocar(find.text('Blanco melamina').first);
-      expect(p.acabado.linea, 'Melam. Blanca');
-      await tocar(find.text('Igual que abajo'));
+      await tocar(find.text('Igual que los inferiores'));
       expect(p.muros.single.acabadoSuperior, isNull);
 
+      // BestBoard está en la lista de marcas, con su blanco y sus demás colores juntos.
+      Future<void> elegir(String campo, String valor) async {
+        await tocar(find.widgetWithText(DropdownButtonFormField<String>, campo).first);
+        await t.tap(find.text(valor).last);
+        await t.pumpAndSettle();
+      }
+
+      await elegir('Marca', 'BestBoard');
+      await elegir('Color', 'Blanca de 3/4"');
+      expect((p.acabado.linea, p.acabado.marca), ('Melam. Blanca', 'BestBoard'));
+      await elegir('Color', 'Maple de 3/4"');
+      expect((p.acabado.linea, p.acabado.marca), ('Melam. Text.', 'BestBoard'));
+
+      await tocar(find.text('Isla, torres y muebles sueltos'));
       await tocar(find.text('Torre de refrigerador'));
       await tocar(find.text('Guardar'));
       expect(p.tramos.single.tipo, TipoTramo.refri);

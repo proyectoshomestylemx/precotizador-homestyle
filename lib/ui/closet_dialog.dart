@@ -122,6 +122,17 @@ class _ClosetEditor extends StatefulWidget {
 
 class _ClosetEditorState extends State<_ClosetEditor> {
   late Closet x = widget.original.copia();
+  final _abiertas = Abiertas();
+
+  Widget _seccion(String id, String titulo, {String? ayuda, String? resumen, bool inicial = false, required List<Widget> hijos}) => Seccion(
+    key: ValueKey('sec-$id'),
+    titulo: titulo,
+    ayuda: ayuda,
+    resumen: resumen,
+    abierto: _abiertas.ver(id, inicial),
+    onCambio: (v) => _c(() => _abiertas.poner(id, v)),
+    hijos: hijos,
+  );
   late final TextEditingController _nombre = TextEditingController(text: x.nombre);
 
   void _c(VoidCallback f) => setState(f);
@@ -213,18 +224,18 @@ class _ClosetEditorState extends State<_ClosetEditor> {
     final espejo = p == PosicionLado.izquierdo && x.forma == 'U' && x.simetrico;
     final s = x.sobra(p);
     final esq = p == PosicionLado.fondo ? x.esquinas : 0.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Divider(height: 28),
-        Subtitulo(
-          espejo ? 'Lados izquierdo y derecho' : x.tituloLado(p),
-          ayuda: switch (p) {
-            PosicionLado.fondo when x.forma == 'lineal' => 'De izquierda a derecha.',
-            PosicionLado.fondo => 'De izquierda a derecha, solo lo que va entre las esquinas. No captures la esquina aquí.',
-            _ => 'Desde la pared del fondo hacia afuera. El primero incluye la esquina.',
-          },
-        ),
+    final n = l.muebles.length;
+    return _seccion(
+      p.name,
+      espejo ? 'Lados izquierdo y derecho' : x.tituloLado(p),
+      inicial: p == x.lados.keys.first,
+      resumen: '$n ${n == 1 ? 'mueble' : 'muebles'} · ocupa ${pulgadas(x.ocupado(p))} de pared${s < -0.01 ? ' · se pasa ${numero(-s)}″' : ''}',
+      ayuda: switch (p) {
+        PosicionLado.fondo when x.forma == 'lineal' => 'De izquierda a derecha.',
+        PosicionLado.fondo => 'De izquierda a derecha, solo lo que va entre las esquinas. No captures la esquina aquí.',
+        _ => 'Desde la pared del fondo hacia afuera. El primero incluye la esquina.',
+      },
+      hijos: [
         for (var i = 0; i < l.muebles.length; i++) _mueble(p, i),
         Align(
           alignment: Alignment.centerLeft,
@@ -277,7 +288,11 @@ class _ClosetEditorState extends State<_ClosetEditor> {
         decoration: const InputDecoration(labelText: 'Nombre'),
         onChanged: (v) => _c(() => x.nombre = v),
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 4),
+      Align(
+        alignment: Alignment.centerRight,
+        child: BotonesSecciones(onTodas: (v) => _c(() => _abiertas.todas(v))),
+      ),
       PlantaCloset(closet: x),
       const SizedBox(height: 16),
       filaCampos([
@@ -297,32 +312,54 @@ class _ClosetEditorState extends State<_ClosetEditor> {
         ),
       for (final p in x.lados.keys)
         if (!(p == PosicionLado.derecho && x.simetrico)) _lado(p),
-      const Divider(height: 28),
-      const Subtitulo('Terminados'),
-      desplegable<String>('Cierre', x.cierre, const {'Estándar': 'Sencillo (estándar)', 'Lento': 'Lento', 'Ninguno': 'Ninguno'}, (v) => _c(() => x.cierre = v)),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Tablero de atrás'),
-        subtitle: const Text('Apágalo si los muebles van directo contra la pared.'),
-        value: x.conFondo,
-        onChanged: (v) => _c(() => x.conFondo = v),
-      ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Remate arriba de las torres'),
-        value: x.remate,
-        onChanged: (v) => _c(() => x.remate = v),
-      ),
-      if (x.remate) CampoNum('Alto del remate', x.altoRemate, (v) => _c(() => x.altoRemate = v), sufijo: 'in'),
-      const SizedBox(height: 12),
-      const Subtitulo('Se agrega solo'),
-      Text(
-        [
-          if (x.costados > 0) '${x.costados} ${x.costados == 1 ? 'costado' : 'costados'} a la vista',
-          if (x.lados.values.any((l) => l.muebles.any((b) => b.tipo.tubos > 0))) 'tubos para colgar con sus bridas',
-          if (x.remate) 'remate',
-          'zoclo de aluminio',
+      _seccion(
+        'terminados',
+        'Terminados',
+        resumen: [
+          switch (x.cierre) {
+            'Lento' => 'Cierre lento',
+            'Ninguno' => 'Sin cierre',
+            _ => 'Cierre sencillo',
+          },
+          x.conFondo ? 'con tablero de atrás' : 'sin tablero de atrás',
+          x.remate ? 'con remate' : 'sin remate',
         ].join(' · '),
+        hijos: [
+          desplegable<String>('Cierre', x.cierre, const {
+            'Estándar': 'Sencillo (estándar)',
+            'Lento': 'Lento',
+            'Ninguno': 'Ninguno',
+          }, (v) => _c(() => x.cierre = v)),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Tablero de atrás'),
+            subtitle: const Text('Apágalo si los muebles van directo contra la pared.'),
+            value: x.conFondo,
+            onChanged: (v) => _c(() => x.conFondo = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Remate arriba de las torres'),
+            value: x.remate,
+            onChanged: (v) => _c(() => x.remate = v),
+          ),
+          if (x.remate) CampoNum('Alto del remate', x.altoRemate, (v) => _c(() => x.altoRemate = v), sufijo: 'in'),
+        ],
+      ),
+      _seccion(
+        'solo',
+        'Se agrega solo',
+        resumen: 'Lo que la app pone por su cuenta',
+        hijos: [
+          Text(
+            [
+              if (x.costados > 0) '${x.costados} ${x.costados == 1 ? 'costado' : 'costados'} a la vista',
+              if (x.lados.values.any((l) => l.muebles.any((b) => b.tipo.tubos > 0))) 'tubos para colgar con sus bridas',
+              if (x.remate) 'remate',
+              'zoclo de aluminio',
+            ].join(' · '),
+          ),
+        ],
       ),
       if (avisos.isNotEmpty) ...[const SizedBox(height: 12), const Subtitulo('Revisa'), for (final a in avisos) Text('• $a')],
       const SizedBox(height: 16),

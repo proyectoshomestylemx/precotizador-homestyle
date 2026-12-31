@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
-import 'estilo.dart';
 
 /// Selector de línea → marca → color y jaladera, como en la hoja COT.
 class AcabadoEditor extends StatelessWidget {
@@ -12,14 +10,29 @@ class AcabadoEditor extends StatelessWidget {
   final ValueChanged<Acabado> onChanged;
   const AcabadoEditor({super.key, required this.modelo, required this.acabado, required this.onChanged});
 
+  /// Marcas con colores. BestBoard va primero en la melamina blanca: su tablero de ¾″ es el de los frentes.
+  static List<Marca> _marcas(Linea l) {
+    final xs = l.marcas.where((m) => m.colores.isNotEmpty).toList();
+    if (l.nombre != 'Melam. Blanca') return xs;
+    return [...xs.where((m) => m.nombre == 'BestBoard'), ...xs.where((m) => m.nombre != 'BestBoard')];
+  }
+
   @override
   Widget build(BuildContext context) {
     final lineas = modelo.lineasCotizables;
     final linea = modelo.linea(acabado.linea) ?? lineas.first;
-    final marcas = linea.marcas.where((m) => m.colores.isNotEmpty).toList();
+    final marcas = _marcas(linea);
     final marca = marcas.firstWhere((m) => m.nombre == acabado.marca, orElse: () => marcas.first);
-    final colores = marca.colores;
-    final color = colores.contains(acabado.color) ? acabado.color : colores.first;
+    final color = marca.colores.contains(acabado.color) ? acabado.color : marca.colores.first;
+    // Los colores de la misma marca en la otra melamina: BestBoard tiene el blanco en una línea y los demás en otra.
+    final hermanas = {
+      if (linea.nombre.startsWith('Melam.'))
+        for (final l in lineas.where((l) => l.nombre.startsWith('Melam.') && l.nombre != linea.nombre))
+          for (final x in l.marcas.where((x) => x.nombre == marca.nombre))
+            for (final c in x.colores) c: l.nombre,
+    };
+    final blancoPrimero = hermanas.containsValue('Melam. Blanca');
+    final colores = [if (blancoPrimero) ...hermanas.keys, ...marca.colores, if (!blancoPrimero) ...hermanas.keys];
     final sinPrecio = modelo.precios['${linea.tipoPrecio} $color'] == null;
     final jalTipos = ['Ninguna', 'HandyHome', 'Integrada'];
     final jalModelos = acabado.jaladera == 'Integrada'
@@ -32,7 +45,7 @@ class AcabadoEditor extends StatelessWidget {
 
     void cambiar({String? l, String? mk, String? c, String? j, String? jm}) {
       final nl = modelo.linea(l ?? linea.nombre)!;
-      final nms = nl.marcas.where((m) => m.colores.isNotEmpty).toList();
+      final nms = _marcas(nl);
       final nm = nms.firstWhere((m) => m.nombre == (mk ?? marca.nombre), orElse: () => nms.first);
       final nc = nm.colores.contains(c ?? color) ? (c ?? color) : nm.colores.first;
       onChanged(Acabado(linea: nl.nombre, marca: nm.nombre, color: nc, jaladera: j ?? acabado.jaladera, modeloJaladera: jm ?? (j != null ? '' : jalModelo)));
@@ -46,42 +59,12 @@ class AcabadoEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (nombre, a) in blancos(modelo))
-              ChoiceChip(
-                avatar: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF9A9E90)),
-                  ),
-                ),
-                showCheckmark: false,
-                label: Text(nombre),
-                selected: linea.nombre == a.linea && color == a.color,
-                selectedColor: cLimaSuave,
-                side: BorderSide(color: linea.nombre == a.linea && color == a.color ? cVerde : cBorde),
-                onSelected: (_) => cambiar(l: a.linea, mk: a.marca, c: a.color),
-              ),
-            if (blancos(modelo).any((x) => linea.nombre == x.$2.linea && color == x.$2.color) && modelo.linea('Melam. Text.') != null)
-              ActionChip(
-                avatar: const Icon(Icons.palette_outlined, size: 18, color: cVerde),
-                label: const Text('Color o madera'),
-                side: const BorderSide(color: cBorde),
-                onPressed: () => cambiar(l: 'Melam. Text.'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
         _fila([
           _drop('Línea', linea.nombre, lineas.map((e) => e.nombre).toList(), (v) => cambiar(l: v)),
           _drop('Marca', marca.nombre, marcas.map((e) => e.nombre).toList(), (v) => cambiar(mk: v)),
         ]),
         const SizedBox(height: 10),
-        _drop('Color', color, colores, (v) => cambiar(c: v)),
+        _drop('Color', color, colores, (v) => cambiar(l: marca.colores.contains(v) ? null : hermanas[v], c: v)),
         if (sinPrecio)
           const Padding(
             padding: EdgeInsets.only(top: 4),

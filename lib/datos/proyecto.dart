@@ -136,6 +136,24 @@ class Proyecto {
       ..nombre = '${nombre.isEmpty ? 'Sin nombre' : nombre} (copia)';
   }
 
+  /// Muros que ya llevan su barra capturada.
+  List<Muro> get murosConBarra => [
+    for (final x in muros)
+      if (x.barra != null) x,
+  ];
+
+  /// La barra de un muro ya se cobra ahí. Avisa si también está como mueble suelto.
+  List<String> avisosBarra(Modelo m) {
+    final con = murosConBarra;
+    if (con.isEmpty) return const [];
+    bool esBarra(Tramo t) =>
+        t.nombre.toLowerCase().contains('barra') || (t.tipo == TipoTramo.pieza && (m.porClave[t.clave]?.codigo ?? '').trim().toUpperCase().startsWith('BARR'));
+    return [
+      for (final t in tramos.where(esBarra))
+        '"${t.nombre}" está como mueble suelto y ${con.first.nombre} ya lleva barra. Si es la misma, borra la suelta para no cobrarla dos veces.',
+    ];
+  }
+
   /// Tramos de cubierta: los capturados, o los que salen de los muros y la isla.
   List<TramoCubierta> tramosCubierta(Modelo m) {
     if (!cubierta.automatica) return cubierta.tramos;
@@ -380,6 +398,7 @@ class Cotizacion {
       [
         for (final x in p.muros) ...x.avisos(m),
         for (final x in p.closets) ...x.avisos(),
+        ...p.avisosBarra(m),
         if (pulgInf > 0 && !p.zocloAuto && p.extras.zoclo == 'ninguno') 'No hay zoclo: activa el zoclo de aluminio en Extras.',
         if (p.muros.any((x) => x.puntas.any((pt) => pt.tipo == TipoPunta.hueco)) && d.paneles.isEmpty) 'Hay un hueco (refri) sin costados: agrega los paneles.',
       ],
@@ -408,20 +427,11 @@ class Paquete {
   const Paquete(this.id, this.nombre, this.descripcion, this.acabado, this.superiores, this.cierre, this.cubierta, this.zoclo);
 }
 
-bool esBlanco(Acabado a) => a.linea == 'Melam. Blanca' || RegExp(r'\b(Blanc[ao]|White)\b').hasMatch(a.color);
-
-/// Blanco para gabinetes: melamina blanca o MDF, con el blanco más económico de cada línea.
-List<(String, Acabado)> blancos(Modelo m) {
-  final out = <(String, Acabado)>[];
-  for (final (nombre, linea, marca, color) in const [
-    ('Blanco melamina', 'Melam. Blanca', 'BestBoard', 'Blanca de 3/4"'),
-    ('Blanco brillante', 'MDF HG', 'GIZIR', '6010 White de 3/4"'),
-    ('Blanco mate', 'MDF SM', 'GIZIR', 'S010 Super Matte White de 3/4"'),
-  ]) {
-    final mk = m.linea(linea)?.marcas.where((x) => x.nombre == marca && x.colores.contains(color)).firstOrNull;
-    if (mk != null) out.add((nombre, Acabado(linea: linea, marca: marca, color: color)));
-  }
-  return out;
+/// Melamina blanca de BestBoard, la de los gabinetes superiores más comunes.
+Acabado? blancoBestBoard(Modelo m) {
+  const color = 'Blanca de 3/4"';
+  final hay = m.linea('Melam. Blanca')?.marcas.any((x) => x.nombre == 'BestBoard' && x.colores.contains(color)) ?? false;
+  return hay ? Acabado(linea: 'Melam. Blanca', marca: 'BestBoard', color: color) : null;
 }
 
 List<Paquete> paquetes(Modelo m) {

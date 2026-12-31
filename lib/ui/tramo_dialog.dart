@@ -269,10 +269,7 @@ class _TramoEditorState extends State<_TramoEditor> {
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            'Los muros ya agregan ajustes y vistas solos. Aquí van los que falten (refri, barra, nichos).',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          child: Text('Los muros ya agregan ajustes y vistas solos. Aquí van los que falten (refri, nichos).', style: Theme.of(context).textTheme.bodySmall),
         ),
       ],
       if (t.tipo == TipoTramo.repisa) ...[

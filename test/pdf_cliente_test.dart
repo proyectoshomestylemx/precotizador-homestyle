@@ -11,6 +11,7 @@ import 'package:precotizador_hs/datos/descripcion.dart';
 import 'package:precotizador_hs/datos/proyecto.dart';
 import 'package:precotizador_hs/datos/repositorio.dart';
 import 'package:precotizador_hs/modelo/modelo.dart';
+import 'package:precotizador_hs/motor/calculo.dart';
 import 'package:precotizador_hs/motor/closet.dart';
 import 'package:precotizador_hs/motor/extras.dart';
 import 'package:precotizador_hs/motor/muros.dart';
@@ -63,7 +64,7 @@ Proyecto tv() => Proyecto.nuevo(m)
   ..producto = 'C. Entretenimiento'
   ..incluirInstalacion = false
   ..descuento = 1500
-  ..acabado = blancos(m)[1].$2
+  ..acabado = Acabado(linea: 'MDF HG', marca: 'GIZIR', color: '6010 White de 3/4"')
   ..tramos = [
     Tramo(tipo: TipoTramo.especial, tipoGab: 'B', nombre: 'Mueble bajo (TV, buró)', largoPulg: 72, alto: 20, fondo: 18, puertas: 4, entrepanos: 1),
     Tramo(tipo: TipoTramo.repisa, clave: claveMensula, largoPulg: 36, fondo: 12, espesorMensula: 3, cant: 2),

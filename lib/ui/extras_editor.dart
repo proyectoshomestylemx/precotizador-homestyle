@@ -122,7 +122,7 @@ class ExtrasEditor extends StatelessWidget {
             (v) => onCambio(() {
               c.tipo = v;
               final pi = proyecto.piesInferiores(modelo);
-              if (v != 'ninguna' && c.tramos.isEmpty && pi > 0) {
+              if (v != 'ninguna' && !c.automatica && c.tramos.isEmpty && pi > 0) {
                 c.tramos.add(TramoCubierta(nombre: 'Principal', largo: double.parse(pi.toStringAsFixed(2))));
               }
             }),
@@ -145,12 +145,19 @@ class ExtrasEditor extends StatelessWidget {
               ),
               value: c.automatica,
               onChanged: (v) => onCambio(() {
+                // Al apagarla se parte de lo ya medido: muros, barra e isla.
+                final medidos = proyecto.tramosCubierta(modelo);
                 c.automatica = v;
-                if (!v && c.tramos.isEmpty) c.tramos = [for (final t in proyecto.tramosCubierta(modelo)) t];
+                if (!v && c.tramos.isEmpty) c.tramos = [...medidos];
               }),
             ),
           if (c.tipo != 'ninguna' && c.modo == 'automatico' && !c.automatica) ...[
-            for (var i = 0; i < c.tramos.length; i++)
+            for (var i = 0; i < c.tramos.length; i++) ...[
+              if (c.tramos[i].nombre.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(c.tramos[i].nombre, style: tt.labelMedium),
+                ),
               Row(
                 children: [
                   Expanded(
@@ -164,6 +171,7 @@ class ExtrasEditor extends StatelessWidget {
                   IconButton(icon: const Icon(Icons.close), onPressed: () => onCambio(() => c.tramos.removeAt(i))),
                 ],
               ),
+            ],
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -174,7 +182,7 @@ class ExtrasEditor extends StatelessWidget {
             ),
             Text(
               _modoCub(c.tipo) == 'listaFtl'
-                  ? 'Captura en pulgadas; solo cuenta el largo de frente. La app lo cobra a precio de lista. La barra va en su propio tramo.'
+                  ? 'Captura en pulgadas; solo cuenta el largo de frente. La app lo cobra a precio de lista. ${c.tramos.any((t) => t.nombre.toLowerCase().contains('barra')) ? 'La barra ya está en la lista; no la agregues otra vez.' : 'La barra va en su propio tramo.'}'
                   : 'Medidas en pulgadas. Fondo normal 25.5". Nariz = largo del canto visto. En isla captura su fondo real.',
               style: tt.bodySmall,
             ),

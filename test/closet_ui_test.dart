@@ -26,11 +26,15 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Clóset o walk-in'));
+      await t.tap(find.text('Clóset o walk-in'));
+      await t.pumpAndSettle();
       await t.ensureVisible(find.text('Clóset en U'));
       await t.tap(find.text('Clóset en U'));
       await t.pumpAndSettle();
       expect(find.byType(PlantaCloset), findsOneWidget);
       await t.enterText(find.widgetWithText(TextField, 'Alto'), '90');
+      await t.tap(find.text('Desplegar todo').last);
       await t.pump();
       await t.scrollUntilVisible(
         find.textContaining('las dos esquinas'),

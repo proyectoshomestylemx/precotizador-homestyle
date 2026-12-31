@@ -20,6 +20,9 @@ class PrecioMaterial {
       cant = _d(j['cant']) == 0 ? 1 : _d(j['cant']),
       min = _d(j['min']),
       max = _d(j['max']);
+
+  /// Otro material que comparte el precio de [p].
+  PrecioMaterial.comparte(PrecioMaterial p, this.nombre) : pie2 = p.pie2, um = p.um, cant = p.cant, min = p.min, max = p.max;
 }
 
 class Marca {
@@ -158,6 +161,11 @@ class Modelo {
     this.vigenciaDias,
   );
 
+  static const golaBase = 'Gola Tipo C Negra';
+
+  /// Gola hecha de la misma melamina, sin perfil metálico.
+  static const golaMelamina = 'Gola de melamina';
+
   factory Modelo.fromJson(Map<String, dynamic> j) {
     final precios = <String, PrecioMaterial>{};
     for (final p in (j['precios'] as List)) {
@@ -165,6 +173,11 @@ class Modelo {
       // Igual que BUSCARV/COINCIDIR en Excel: se queda la primera coincidencia.
       precios.putIfAbsent(pm.nombre, () => pm);
     }
+    // La gola de melamina no viene en el Excel: comparte el precio de la Gola Tipo C Negra.
+    final integradas = ((j['jaladeras'] as Map)['Integrada'] as List).map((e) => e.toString()).toList();
+    final gola = precios['Jaladera Integrada $golaBase'];
+    if (gola != null) precios['Jaladera Integrada $golaMelamina'] = PrecioMaterial.comparte(gola, 'Jaladera Integrada $golaMelamina');
+    if (integradas.contains(golaBase) && !integradas.contains(golaMelamina)) integradas.insert(integradas.indexOf(golaBase) + 1, golaMelamina);
     final lineas = <Linea>[];
     for (final l in (j['lineas'] as List)) {
       final marcas = <Marca>[];
@@ -191,7 +204,7 @@ class Modelo {
       precios,
       lineas,
       (j['chapacintas'] as Map).map((k, v) => MapEntry(k as String, v.toString())),
-      ((j['jaladeras'] as Map)['Integrada'] as List).map((e) => e.toString()).toList(),
+      integradas,
       ((j['jaladeras'] as Map)['HandyHome'] as List).map((e) => e.toString()).toList(),
       (j['ciudades'] as List).map((e) => Ciudad.fromJson(e)).toList(),
       (j['unidades'] as List).map((e) => Unidad.fromJson(e)).toList(),
