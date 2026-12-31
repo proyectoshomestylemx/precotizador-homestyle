@@ -48,7 +48,8 @@ class _ResultadoViewState extends State<ResultadoView> {
                 const SizedBox(height: 6),
                 // Las mismas tres cotizaciones que se entregan al cliente.
                 _fila('Muebles', dinero(cot.precioMuebles)),
-                if (cot.precioCubierta != 0) _fila('Cubierta (precio de lista)', dinero(cot.precioCubierta)),
+                if (cot.precioCubierta != 0)
+                  _fila(cot.extras.margenCubierta > 0 ? 'Cubierta (con margen extra)' : 'Cubierta (precio de lista)', dinero(cot.precioCubierta)),
                 if (cot.precioExtrasLista != 0) _fila('Extras (precio de lista)', dinero(cot.precioExtrasLista)),
                 if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
                 const SizedBox(height: 6),
@@ -167,7 +168,8 @@ class _ResultadoViewState extends State<ResultadoView> {
                 if (pr.ajusteComercial != 0) _fila('Ajuste comercial', dinero(pr.ajusteComercial)),
                 if (!p.cadena.esCosto) _fila('Factor sobre costo', '× ${pr.factor.toStringAsFixed(3)}'),
                 _fila('Precio de muebles', dinero(pr.precioCarpinteria), negrita: true),
-                if (cot.precioCubierta != 0) _fila('Cubierta (precio de lista, sin margen)', dinero(cot.precioCubierta)),
+                if (cot.precioCubierta != 0)
+                  _fila(cot.extras.margenCubierta > 0 ? 'Cubierta (con margen extra)' : 'Cubierta (precio de lista, sin margen)', dinero(cot.precioCubierta)),
                 if (cot.precioExtrasLista != 0) _fila('Extras (precio de lista, sin margen)', dinero(cot.precioExtrasLista)),
                 if (p.descuento != 0) _fila('Descuento', '− ${dinero(p.descuento)}'),
                 _fila('Subtotal', dinero(pr.subtotal), negrita: true),

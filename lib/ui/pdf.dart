@@ -129,6 +129,8 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno, U
           for (final c in cot.conceptos)
             if (c.aplicado.abs() > 0.004) fila(c.manual ? '${c.nombre} (manual)' : c.nombre, dinero(c.aplicado)),
           fila('Costo total (margen 0 %)', dinero(cot.costo), bold: true),
+          if (cot.precioCubierta > 0 && cot.extras.margenCubierta > 0)
+            fila('Cubierta, con margen extra de ${dinero(cot.extras.margenCubierta)}', dinero(cot.precioCubierta)),
           pw.SizedBox(height: 10),
           pw.Text('Módulos', style: h),
           pw.TableHelper.fromTextArray(

@@ -8,6 +8,7 @@ import '../motor/tramos.dart';
 import 'acabado_editor.dart';
 import 'barra.dart';
 import 'closet_dialog.dart';
+import 'datos_cliente.dart';
 import 'extras_editor.dart';
 import 'muro_dialog.dart';
 import '../motor/muros.dart';
@@ -198,6 +199,9 @@ class _ProyectoPageState extends State<ProyectoPage> {
   /// Qué pasos y puntos están desplegados en esta pantalla.
   final _abiertas = Abiertas();
 
+  /// Cambia al volver de la pantalla del PDF, para releer los datos del cliente.
+  int _vueltasPdf = 0;
+
   Widget _seccion(String id, String titulo, {String? ayuda, String? resumen, bool inicial = true, required List<Widget> hijos}) => Seccion(
     key: ValueKey('sec-$id'),
     titulo: titulo,
@@ -240,7 +244,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
       ),
     );
     if (!mounted) return;
-    setState(() {});
+    setState(() => _vueltasPdf++);
     if (_cliente.text != p.cliente) _cliente.text = p.cliente;
   }
 
@@ -354,6 +358,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     String textoAcabado(Acabado a) => '${a.marca} ${corto(a.color)} · ${a.jaladera == 'Ninguna' ? 'sin jaladera' : 'jaladera ${a.jaladera}'}';
     final modulos = r.partidas.fold(0.0, (a, x) => a + x.cant);
 
+    final campos = CamposCliente(p, _cambio);
     Widget dos(Widget a, Widget b) => angosto
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(height: 10), b])
         : Row(
@@ -471,7 +476,28 @@ class _ProyectoPageState extends State<ProyectoPage> {
               }, (v) => _cambio(() => p.producto = v)),
               desplegable<String>('Lugar de instalación', p.ciudad, {for (final c in m.ciudades) c.nombre: c.nombre}, (v) => _cambio(() => p.ciudad = v)),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 10),
+            _seccion(
+              'datos',
+              'Datos para la precotización',
+              ayuda: 'Opcional. Lo que llenes aquí ya sale en el PDF del cliente.',
+              resumen: campos.resumen,
+              hijos: [
+                KeyedSubtree(
+                  key: ValueKey(_vueltasPdf),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      dos(campos.telefono, campos.direccion),
+                      const SizedBox(height: 10),
+                      dos(campos.folio, campos.titulo),
+                      const SizedBox(height: 10),
+                      dos(campos.metodoPago, campos.factura),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             _seccion(
               'nivel',
               'Nivel',
@@ -743,10 +769,10 @@ class _ProyectoPageState extends State<ProyectoPage> {
           onCambio: (v) => setState(() => _abiertas.poner('paso3', v)),
           numero: '04',
           titulo: 'Cubierta',
-          subtitulo: 'Se cobra a precio de lista, aparte de los muebles.',
+          subtitulo: 'Se cobra aparte de los muebles. Superficie sólida, cuarzo y granito llevan un margen extra.',
           pie: [('Venta de cubierta', dinero(cot.precioCubierta))],
           hijos: [
-            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'cubierta'}),
+            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'cubierta'}, resultado: cot.extras),
           ],
         ),
 

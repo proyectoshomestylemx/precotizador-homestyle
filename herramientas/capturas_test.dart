@@ -150,7 +150,7 @@ void main() {
     await foto('muro', [find.byType(CintaMuro).at(1)]);
     await foto('gabineteria', [junto('Gabinetería', Paso)], margen: 4);
     await desplegar();
-    await foto('cubierta', [junto('Se cobra a precio de lista, aparte de los muebles.', Paso)], margen: 4);
+    await foto('cubierta', [junto('Se cobra aparte de los muebles. Superficie sólida, cuarzo y granito llevan un margen extra.', Paso)], margen: 4);
     await foto('extras', [junto('Extras y accesorios', Paso)], margen: 4);
 
     await ver(

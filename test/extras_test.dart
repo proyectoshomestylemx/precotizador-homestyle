@@ -30,7 +30,13 @@ void main() {
   });
 
   test('Superficie sólida: 37 USD/ft² + cama de triplay + zoclo higiénico', () {
-    final r = motor.calcular(Extras(), Cubierta(tipo: 'solidaBlanca', tramos: tramos(), tipoCambio: 18), piesInferiores: 0, precioHoja: 0, pie2Hoja: 32);
+    final r = motor.calcular(
+      Extras(),
+      Cubierta(tipo: 'solidaBlanca', tramos: tramos(), tipoCambio: 18, margen: 0),
+      piesInferiores: 0,
+      precioHoja: 0,
+      pie2Hoja: 32,
+    );
     const area = 10 * 2.125 + 6 * 3.5; // 42.25 ft²
     const fab = area + 3.5 * 3; // con cascada
     expect(r.ventaDirectaCubierta, closeTo(fab * 37 * 18 + area * 2 * 18 + 16 * 15 * 18, 0.01));
@@ -39,7 +45,7 @@ void main() {
   test('Cuarzo Carrara y Calacatta por ft² en USD', () {
     final t = [TramoCubierta(largo: 10, fondo: 2)];
     double v(String id) =>
-        motor.calcular(Extras(), Cubierta(tipo: id, tramos: t, tipoCambio: 18), piesInferiores: 0, precioHoja: 0, pie2Hoja: 32).ventaDirectaCubierta;
+        motor.calcular(Extras(), Cubierta(tipo: id, tramos: t, tipoCambio: 18, margen: 0), piesInferiores: 0, precioHoja: 0, pie2Hoja: 32).ventaDirectaCubierta;
     expect(v('cuarzoBlanco'), closeTo(20 * 54 * 18, 0.01));
     expect(v('cuarzoColor'), closeTo(20 * 60 * 18, 0.01));
   });

@@ -32,6 +32,9 @@ class Cubierta {
   String monedaProveedor; // MXN | USD
   double? tipoCambio;
 
+  /// Margen extra sobre el costo calculado (0.30 = 30 %). null = el estándar del modelo.
+  double? margen;
+
   /// Largo tomado de los muros y la isla (modo rápido).
   bool automatica;
   Cubierta({
@@ -43,8 +46,18 @@ class Cubierta {
     this.importeProveedor = 0,
     this.monedaProveedor = 'MXN',
     this.tipoCambio,
+    this.margen,
     this.automatica = false,
   }) : tramos = tramos ?? [];
+
+  /// Superficie sólida, cuarzo y granito llevan margen extra; formaica y Kober no.
+  static bool llevaMargen(String tipo) => tipo.startsWith('solida') || tipo.startsWith('cuarzo') || tipo.startsWith('granito');
+  static double margenEstandar(Modelo m) => m.extra('margenCubierta', 0.30);
+
+  /// El importe del proveedor es el precio real: no lleva margen extra.
+  bool get usaProveedor => modo != 'automatico' && importeProveedor > 0;
+  double margenAplicado(Modelo m) => llevaMargen(tipo) && !usaProveedor ? margen ?? margenEstandar(m) : 0;
+
   Map<String, dynamic> toJson() => {
     'tipo': tipo,
     'modo': modo,
@@ -54,6 +67,7 @@ class Cubierta {
     'importeProveedor': importeProveedor,
     'monedaProveedor': monedaProveedor,
     'tipoCambio': tipoCambio,
+    'margen': margen,
     'automatica': automatica,
   };
   factory Cubierta.fromJson(Map<String, dynamic>? j) => j == null
@@ -67,6 +81,8 @@ class Cubierta {
           importeProveedor: (j['importeProveedor'] as num?)?.toDouble() ?? 0,
           monedaProveedor: j['monedaProveedor'] ?? 'MXN',
           tipoCambio: (j['tipoCambio'] as num?)?.toDouble(),
+          // Lo guardado antes de que existiera el margen conserva su precio.
+          margen: j.containsKey('margen') ? (j['margen'] as num?)?.toDouble() : (llevaMargen(j['tipo'] ?? '') ? 0 : null),
           automatica: j['automatica'] ?? false,
         );
 }
@@ -171,6 +187,7 @@ class ResultadoExtras {
   double get costoExtras => partidas.fold(0.0, (a, p) => a + p.importe);
   double get costoTotal => costoExtras + costoCubierta;
   double get ventaExtrasLista => lista.fold(0.0, (a, p) => a + p.importe);
+  double get margenCubierta => cubierta.where((x) => x.clave == 'cubiertaMargen').fold(0.0, (a, p) => a + p.importe);
   bool get cubiertaEsLista => cubierta.any((x) => x.lista);
 }
 
@@ -334,8 +351,7 @@ class MotorExtras {
     final spec = _buscar('cubiertas', c.tipo);
     final tc = c.tipoCambio ?? m.extra('tipoCambio', 22);
     if (spec != null) {
-      final proveedor = c.modo != 'automatico' && c.importeProveedor > 0;
-      if (proveedor) {
+      if (c.usaProveedor) {
         final mxn = c.importeProveedor * (c.monedaProveedor == 'USD' ? tc : 1);
         cub.add(
           PartidaExtra(
@@ -432,6 +448,7 @@ class MotorExtras {
             cub.add(PartidaExtra('cubiertaManoObra', 'Mano de obra de cubierta', 1, 'partida', c.manoObra, c.manoObra, 'capturado', lista: true));
           }
           if (c.otros > 0) cub.add(PartidaExtra('cubiertaOtros', 'Otros cargos de cubierta', 1, 'partida', c.otros, c.otros, 'capturado', lista: true));
+          _agregarMargen(cub, c, lista: true);
           ventaDirecta = cub.fold(0.0, (a, p) => a + p.importe);
           if (spec['nota'] != null && ventaDirecta > 0) notas.add('Cubierta: ${spec['nota']}');
           return ResultadoExtras(partidas, cub, 0, ventaDirecta, notas, lista);
@@ -482,11 +499,20 @@ class MotorExtras {
         if (auto > 0) cub.add(PartidaExtra('cubiertaMerma', 'Merma de cubierta', auto, 'MXN', mf, auto * mf, '${_f(mf * 100)} % del material'));
         if (c.manoObra > 0) cub.add(PartidaExtra('cubiertaManoObra', 'Mano de obra de cubierta', 1, 'partida', c.manoObra, c.manoObra, 'capturado'));
         if (c.otros > 0) cub.add(PartidaExtra('cubiertaOtros', 'Otros cargos de cubierta', 1, 'partida', c.otros, c.otros, 'capturado'));
+        _agregarMargen(cub, c, lista: false);
         costoCub = cub.fold(0.0, (a, p) => a + p.importe);
         if (spec['nota'] != null && costoCub > 0) notas.add('Cubierta: ${spec['nota']}');
       }
     }
     return ResultadoExtras(partidas, cub, costoCub, ventaDirecta, notas, lista);
+  }
+
+  /// Margen extra sobre todo lo calculado de la cubierta, mano de obra y otros cargos incluidos.
+  void _agregarMargen(List<PartidaExtra> cub, Cubierta c, {required bool lista}) {
+    final mg = c.margenAplicado(m);
+    final base = cub.fold(0.0, (a, p) => a + p.importe);
+    if (mg <= 0 || base <= 0) return;
+    cub.add(PartidaExtra('cubiertaMargen', 'Margen extra de cubierta', base, 'MXN', mg, base * mg, '${_f(mg * 100)} % de \$${_f(base)}', lista: lista));
   }
 }
 

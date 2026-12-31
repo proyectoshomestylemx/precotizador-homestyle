@@ -6,6 +6,7 @@ EXTRAS = {
  "fuente": "Precios de lista de cotizaciones reales HomeStyle (dic 2026) y precotizador ChatGPT 1.2.5",
  "tipoCambio": 18,
  "mermaCubierta": 0.03,
+ "margenCubierta": 0.30,  # superficie sólida, cuarzo y granito
  "mermaExtras": 0.03,
  "cubiertas": [
   {

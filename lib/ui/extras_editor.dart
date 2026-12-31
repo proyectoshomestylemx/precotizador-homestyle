@@ -5,6 +5,7 @@ import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
 import '../motor/extras.dart';
 import 'acabado_editor.dart';
+import 'formato.dart';
 
 /// Campo numérico que conserva lo que el usuario escribe.
 class CampoNum extends StatefulWidget {
@@ -86,12 +87,16 @@ class ExtrasEditor extends StatelessWidget {
 
   /// Qué partes mostrar: 'cubierta', 'lista' (extras a precio de lista) y 'carpinteria'.
   final Set<String> partes;
+
+  /// Lo ya calculado, para mostrar en pesos el margen de la cubierta.
+  final ResultadoExtras? resultado;
   const ExtrasEditor({
     super.key,
     required this.modelo,
     required this.proyecto,
     required this.onCambio,
     this.partes = const {'cubierta', 'lista', 'carpinteria'},
+    this.resultado,
   });
 
   @override
@@ -189,10 +194,11 @@ class ExtrasEditor extends StatelessWidget {
             if (_notaCub(c.tipo) != null) Text(_notaCub(c.tipo)!, style: tt.bodySmall?.copyWith(color: Colors.orange.shade800)),
             const SizedBox(height: 8),
           ],
-          if (c.tipo != 'ninguna' && !proyecto.rapido)
+          if (c.tipo != 'ninguna' && (!proyecto.rapido || Cubierta.llevaMargen(c.tipo)))
             Plegable(
               titulo: 'Más opciones de cubierta',
               resumen: [
+                if (Cubierta.llevaMargen(c.tipo) && !c.usaProveedor) 'Margen extra ${_f(c.margenAplicado(modelo) * 100)} %',
                 c.modo == 'automatico' ? 'Precio de lista por medidas' : 'Cotización de proveedor',
                 if (c.manoObra > 0) 'mano de obra',
                 if (c.otros > 0) 'otros cargos',
@@ -200,27 +206,30 @@ class ExtrasEditor extends StatelessWidget {
               ].join(' · '),
               abierto: c.modo != 'automatico',
               hijos: [
-                desplegable<String>('Cómo se calcula', c.modo, const {
-                  'automatico': 'Precio de lista por medidas',
-                  'proveedorCosto': 'Cotización de proveedor (costo)',
-                  'proveedorVenta': 'Cotización de proveedor (precio final)',
-                }, (v) => onCambio(() => c.modo = v)),
-                const SizedBox(height: 10),
-                if (c.modo != 'automatico')
+                if (Cubierta.llevaMargen(c.tipo)) ..._margen(c, tt),
+                if (!proyecto.rapido) ...[
+                  desplegable<String>('Cómo se calcula', c.modo, const {
+                    'automatico': 'Precio de lista por medidas',
+                    'proveedorCosto': 'Cotización de proveedor (costo)',
+                    'proveedorVenta': 'Cotización de proveedor (precio final)',
+                  }, (v) => onCambio(() => c.modo = v)),
+                  const SizedBox(height: 10),
+                  if (c.modo != 'automatico')
+                    filaCampos([
+                      CampoNum('Importe del proveedor', c.importeProveedor, (v) => onCambio(() => c.importeProveedor = v), prefijo: '\$ '),
+                      desplegable<String>('Moneda', c.monedaProveedor, const {'MXN': 'MXN', 'USD': 'USD'}, (v) => onCambio(() => c.monedaProveedor = v)),
+                    ]),
                   filaCampos([
-                    CampoNum('Importe del proveedor', c.importeProveedor, (v) => onCambio(() => c.importeProveedor = v), prefijo: '\$ '),
-                    desplegable<String>('Moneda', c.monedaProveedor, const {'MXN': 'MXN', 'USD': 'USD'}, (v) => onCambio(() => c.monedaProveedor = v)),
+                    CampoNum('Mano de obra cubierta', c.manoObra, (v) => onCambio(() => c.manoObra = v), prefijo: '\$ '),
+                    CampoNum('Otros cubierta', c.otros, (v) => onCambio(() => c.otros = v), prefijo: '\$ '),
+                    CampoNum(
+                      'Tipo de cambio',
+                      c.tipoCambio ?? modelo.extra('tipoCambio', 18),
+                      (v) => onCambio(() => c.tipoCambio = v > 0 ? v : null),
+                      prefijo: '\$ ',
+                    ),
                   ]),
-                filaCampos([
-                  CampoNum('Mano de obra cubierta', c.manoObra, (v) => onCambio(() => c.manoObra = v), prefijo: '\$ '),
-                  CampoNum('Otros cubierta', c.otros, (v) => onCambio(() => c.otros = v), prefijo: '\$ '),
-                  CampoNum(
-                    'Tipo de cambio',
-                    c.tipoCambio ?? modelo.extra('tipoCambio', 18),
-                    (v) => onCambio(() => c.tipoCambio = v > 0 ? v : null),
-                    prefijo: '\$ ',
-                  ),
-                ]),
+                ],
               ],
             ),
         ],
@@ -332,6 +341,40 @@ extension on ExtrasEditor {
       if (x['id'] == id) return x;
     }
     return null;
+  }
+
+  /// Margen extra de superficie sólida, cuarzo y granito: costo calculado + margen = venta.
+  List<Widget> _margen(Cubierta c, TextTheme tt) {
+    if (c.usaProveedor) {
+      return [Text('El importe del proveedor no lleva el margen extra.', style: tt.bodySmall), const SizedBox(height: 14)];
+    }
+    final est = Cubierta.margenEstandar(modelo);
+    final mg = c.margenAplicado(modelo);
+    final monto = resultado?.margenCubierta ?? 0;
+    final total = resultado?.cubierta.fold(0.0, (a, x) => a + x.importe) ?? 0;
+    return [
+      const SizedBox(height: 6),
+      Row(
+        children: [
+          SizedBox(
+            width: 170,
+            child: CampoNum(
+              'Margen extra',
+              mg * 100,
+              (v) => onCambio(() => c.margen = v > 0 ? v / 100 : 0),
+              sufijo: '%',
+              key: const ValueKey('margenCubierta'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          if ((mg - est).abs() > 1e-9) TextButton(onPressed: () => onCambio(() => c.margen = null), child: Text('Usar ${_f(est * 100)} %')),
+        ],
+      ),
+      const SizedBox(height: 6),
+      if (total > 0) Text('Costo calculado ${dinero(total - monto)} + margen ${dinero(monto)} = ${dinero(total)}', style: tt.bodyMedium),
+      Text('Se suma al costo total de la cubierta. El cliente no lo ve por separado.', style: tt.bodySmall),
+      const SizedBox(height: 14),
+    ];
   }
 
   String? _modoCub(String id) => _spec('cubiertas', id)?['modo'] as String?;
