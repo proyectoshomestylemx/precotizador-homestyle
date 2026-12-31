@@ -27,13 +27,13 @@ String _grueso(Acabado a) {
   return '${e == '3/4' ? '¾' : e}” de espesor';
 }
 
-String _material(Acabado a) => a.linea.startsWith('Melam')
+String materialCliente(Acabado a) => a.linea.startsWith('Melam')
     ? 'Melamina'
     : a.linea.startsWith('MDF')
     ? 'MDF'
     : a.linea;
 
-String _acabadoTexto(Acabado a) => a.linea == 'MDF HG'
+String acabadoCliente(Acabado a) => a.linea == 'MDF HG'
     ? ' en alto brillo'
     : a.linea == 'MDF SM'
     ? ' en acabado mate'
@@ -129,9 +129,9 @@ String _exterior(Proyecto p) {
   final cambios = [
     for (final (donde, x) in otros)
       if (vistos.add('$donde|${x.linea}|${colorCliente(x)}'))
-        '$donde en ${_material(x) == _material(base) ? '' : '${_material(x)} '}${colorCliente(x)}${x.linea == base.linea ? '' : _acabadoTexto(x)}',
+        '$donde en ${materialCliente(x) == materialCliente(base) ? '' : '${materialCliente(x)} '}${colorCliente(x)}${x.linea == base.linea ? '' : acabadoCliente(x)}',
   ];
-  return '${_material(base)} Exterior ${colorCliente(base)}${_acabadoTexto(base)} ${_grueso(base)}${cambios.isEmpty ? '' : ' (${enLista(cambios)})'}';
+  return '${materialCliente(base)} Exterior ${colorCliente(base)}${acabadoCliente(base)} ${_grueso(base)}${cambios.isEmpty ? '' : ' (${enLista(cambios)})'}';
 }
 
 String _jaladera(Acabado a) => switch (a.jaladera) {

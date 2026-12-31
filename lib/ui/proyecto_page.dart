@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/prompt.dart';
 import '../datos/proyecto.dart';
 import '../datos/repositorio.dart';
 import '../motor/closet.dart';
@@ -17,6 +18,8 @@ import 'formato.dart';
 import 'instructivo_page.dart';
 import 'pdf.dart';
 import 'pdf_page.dart';
+import 'planta.dart';
+import 'prompt_dialog.dart';
 import 'resultado.dart';
 import 'tramo_dialog.dart';
 
@@ -252,6 +255,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
       onPdfCliente: _abrirPdf,
       onPdfInterno: () => compartirPdf(m, Cotizacion.calcular(m, p), interno: true),
       onDesglose: _abrirDesglose,
+      onPrompt: () => mostrarPrompt(context, promptImagen(m, p)),
       onIva: (v) {
         _cambio(() => p.tasaIva = v);
         alCambiar?.call();
@@ -866,6 +870,14 @@ class _ProyectoPageState extends State<ProyectoPage> {
           ),
         ],
       ),
+      if (!vacio)
+        _seccion(
+          'planta',
+          'Vista de planta',
+          ayuda: 'Los muros vistos desde arriba y a escala, unidos en sus esquinas. Medidas en pulgadas.',
+          resumen: 'Plano de ${p.muros.length == 1 ? '1 muro' : '${p.muros.length} muros'}',
+          hijos: [SeccionPlanta(modelo: m, proyecto: p, onCambio: _cambio)],
+        ),
     ];
   }
 

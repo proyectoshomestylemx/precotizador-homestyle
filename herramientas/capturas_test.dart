@@ -156,7 +156,15 @@ void main() {
     await ver(
       Scaffold(
         body: SingleChildScrollView(
-          child: ResumenPanel(modelo: m, cot: Cotizacion.calcular(m, p), onPdfCliente: () {}, onPdfInterno: () {}, onDesglose: () {}, onIva: (_) {}),
+          child: ResumenPanel(
+            modelo: m,
+            cot: Cotizacion.calcular(m, p),
+            onPdfCliente: () {},
+            onPdfInterno: () {},
+            onDesglose: () {},
+            onPrompt: () {},
+            onIva: (_) {},
+          ),
         ),
       ),
     );

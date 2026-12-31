@@ -12,6 +12,7 @@ class ResumenPanel extends StatelessWidget {
   final VoidCallback onPdfCliente;
   final VoidCallback onPdfInterno;
   final VoidCallback onDesglose;
+  final VoidCallback onPrompt;
   final ValueChanged<double> onIva;
   const ResumenPanel({
     super.key,
@@ -20,6 +21,7 @@ class ResumenPanel extends StatelessWidget {
     required this.onPdfCliente,
     required this.onPdfInterno,
     required this.onDesglose,
+    required this.onPrompt,
     required this.onIva,
   });
 
@@ -197,6 +199,8 @@ class ResumenPanel extends StatelessWidget {
                 Expanded(child: _botonOscuro('Reporte interno', Icons.picture_as_pdf_outlined, cot.vacia ? null : onPdfInterno)),
               ],
             ),
+            const SizedBox(height: 10),
+            _botonOscuro('Prompt para imagen', Icons.image_outlined, cot.vacia ? null : onPrompt),
             const SizedBox(height: 12),
             Text('Se guarda solo en este equipo. La cotización definitiva requiere despiece y validación de planta.', style: suave.copyWith(fontSize: 11.5)),
           ],
