@@ -55,6 +55,7 @@ Future<Uint8List> generarPdf(Modelo m, Cotizacion cot, {required bool interno}) 
       TipoTramo.repisa =>
         '$n: ${_pulg(textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula))}'
             '${t.soportes && !t.esMensula ? ', con soportes L' : ''}',
+      TipoTramo.refri => '$n: ${numero(t.cant)} × refri de ${numero(t.largoPulg)}", ${numero(t.alto)}" de alto total',
       TipoTramo.especial => '$n: ${numero(t.cant)} × ${numero(t.largoPulg)}" × ${numero(t.alto)}" × ${numero(t.fondo)}"',
     };
   }
@@ -179,7 +180,7 @@ String _descripcionMuebles(Modelo m, Cotizacion cot) {
   };
   final cierres = {for (final x in p.muros) x.cierre, for (final x in p.closets) x.cierre, for (final t in p.tramos) t.cierre};
   final cierre = cierres.contains('Lento') ? 'bisagras y correderas de cierre lento' : 'bisagras de cierre sencillo';
-  final sup = [for (final x in p.muros) x.acabadoSuperior].whereType<Acabado>().firstOrNull;
+  final sup = [for (final x in p.muros.where((x) => x.superiores)) x.acabadoSuperior].whereType<Acabado>().firstOrNull;
   final partes = <String>[
     '${p.producto} con frentes de ${a.linea.replaceAll('Melam.', 'melamina').replaceAll('Text.', 'texturizada')} ${a.marca} color ${a.color}',
     if (sup != null) 'superiores en ${sup.marca} color ${sup.color}',
@@ -192,7 +193,9 @@ String _descripcionMuebles(Modelo m, Cotizacion cot) {
     for (final x in p.closets) x.descripcion,
     for (final t in p.tramos)
       if (t.tipo == TipoTramo.isla)
-        'isla de ${numero(t.largoPulg)}"'
+        'isla de ${numero(t.largoPulg)}"${textoEquipo(t.tarja, t.parrilla, t.segundoNivel, t.altoNivel)}'
+      else if (t.tipo == TipoTramo.refri)
+        '${t.cant > 1 ? '${numero(t.cant)} × ' : ''}torre para refrigerador de ${numero(t.largoPulg)}"${t.altoSuperiorRefri > 0 ? ' con gabinete encima' : ''}'
       else if (t.tipo == TipoTramo.repisa)
         textoRepisa(mensula: t.esMensula, cant: t.cant, largo: t.largoPulg, fondo: t.fondo, grosor: t.espesorMensula)
       else if (t.tipo == TipoTramo.especial || t.tipo == TipoTramo.torre)

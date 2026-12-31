@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../datos/proyecto.dart';
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
+import 'estilo.dart';
 
 /// Selector de línea → marca → color y jaladera, como en la hoja COT.
 class AcabadoEditor extends StatelessWidget {
@@ -44,6 +46,36 @@ class AcabadoEditor extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (nombre, a) in blancos(modelo))
+              ChoiceChip(
+                avatar: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF9A9E90)),
+                  ),
+                ),
+                showCheckmark: false,
+                label: Text(nombre),
+                selected: linea.nombre == a.linea && color == a.color,
+                selectedColor: cLimaSuave,
+                side: BorderSide(color: linea.nombre == a.linea && color == a.color ? cVerde : cBorde),
+                onSelected: (_) => cambiar(l: a.linea, mk: a.marca, c: a.color),
+              ),
+            if (blancos(modelo).any((x) => linea.nombre == x.$2.linea && color == x.$2.color) && modelo.linea('Melam. Text.') != null)
+              ActionChip(
+                avatar: const Icon(Icons.palette_outlined, size: 18, color: cVerde),
+                label: const Text('Color o madera'),
+                side: const BorderSide(color: cBorde),
+                onPressed: () => cambiar(l: 'Melam. Text.'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
         _fila([
           _drop('Línea', linea.nombre, lineas.map((e) => e.nombre).toList(), (v) => cambiar(l: v)),
           _drop('Marca', marca.nombre, marcas.map((e) => e.nombre).toList(), (v) => cambiar(mk: v)),

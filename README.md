@@ -9,7 +9,11 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
 1. Capturas cada **muro** con su medida total, de pared a pared, y marcas qué hay en cada punta
    (esquinero, esquina ya cobrada en otro muro, torre o hueco). La app resta y dibuja la cinta
    del muro. La esquina de 36″ × 36″ se cobra en un muro y en el otro solo se resta.
-   La isla, torres sueltas, paneles y piezas se capturan aparte como tramos.
+   Una **barra** se captura dentro de su muro (`Barra` en `muros.dart`): sale de la pared, sale y da vuelta,
+   sigue derecho o va pegada. Puede ser de 24″ o 12″, con tarja o parrilla (solo 24″), esquinero en la unión
+   (`ER36` o `BARR24x36`) y segundo nivel de desayunador. En cada punta, lo de abajo y lo de arriba se eligen
+   por separado (`Punta.arriba`). `lib/ui/barra.dart` la dibuja de frente y desde arriba.
+   La isla, la torre de refrigerador (`TipoTramo.refri`: costados y gabinete de encima), torres sueltas, paneles y piezas se capturan aparte como tramos.
    Los clósets (lineal, en L o en U) no usan muros: se captura el ancho de cada mueble y
    `lib/motor/closet.dart` resta las esquinas y agrega tubos, costados y remate.
 2. La app divide cada tramo en módulos reales del catálogo del Excel (BA, DR, SB, W, PA…)
@@ -44,6 +48,11 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
 
 \* La plantilla del Excel trae un accesorio de clave 381 × 2, y la fila de accesorios se suma dos veces.
 Por eso el Excel en blanco muestra $11,449.70 para esta prueba. La app no agrega ese accesorio.
+
+## Compatibilidad
+
+`test/fixtures/guardados_1_0_21.json.gz` tiene proyectos guardados con la versión 1.0.21 y su costo;
+`test/barra_test.dart` comprueba que siguen costando lo mismo.
 
 ## Reglas del Excel que se replican tal cual (no se corrigieron)
 

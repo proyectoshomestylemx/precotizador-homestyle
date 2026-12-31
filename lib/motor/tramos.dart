@@ -10,7 +10,7 @@ import '../modelo/modelo.dart';
 import 'calculo.dart';
 import 'especial.dart';
 
-enum TipoTramo { inferior, superior, isla, torre, panel, pieza, especial, complemento, repisa }
+enum TipoTramo { inferior, superior, isla, torre, panel, pieza, especial, complemento, repisa, refri }
 
 /// Claves del Excel para lo que va sobre la pared.
 const int claveMensula = 317; // ME: repisa flotante gruesa, hueca, forrada por todos lados
@@ -20,13 +20,14 @@ extension TipoTramoTexto on TipoTramo {
   String get titulo => switch (this) {
     TipoTramo.inferior => 'Muebles inferiores',
     TipoTramo.superior => 'Muebles superiores',
-    TipoTramo.isla => 'Isla o barra',
+    TipoTramo.isla => 'Isla',
     TipoTramo.torre => 'Torre / alacena',
     TipoTramo.panel => 'Panel o costado',
     TipoTramo.pieza => 'Pieza del catálogo',
     TipoTramo.especial => 'Pieza especial (medidas libres)',
     TipoTramo.complemento => 'Zoclo, ajuste o vista',
     TipoTramo.repisa => 'Ménsula o repisa',
+    TipoTramo.refri => 'Torre de refrigerador',
   };
 }
 
@@ -63,6 +64,15 @@ class Tramo {
   bool tarjaAntifugas; // SBA en lugar de SB
   String esquineroCodigo; // ER36 (en L) o BC45PA (ciego)
   int parrilla; // base de parrilla BP24 / BP30 (0 = sin parrilla)
+  // Islas y barras.
+  List<String> esquinas; // esquineros de la barra (códigos del catálogo)
+  double largoEsquinas; // pulgadas del largo que ocupan esos esquineros
+  double vuelo; // cubierta que sale del gabinete, para los bancos
+  bool segundoNivel; // desayunador más alto que la cubierta
+  double altoNivel; // pulgadas arriba de la cubierta
+  double fondoNivel;
+  // Torre de refrigerador: largoPulg = ancho del refri, alto = altura total.
+  double altoSuperiorRefri;
 
   Tramo({
     required this.tipo,
@@ -94,7 +104,14 @@ class Tramo {
     this.tarjaAntifugas = false,
     this.esquineroCodigo = 'ER36',
     this.parrilla = 0,
-  });
+    List<String>? esquinas,
+    this.largoEsquinas = 0,
+    this.vuelo = 12,
+    this.segundoNivel = false,
+    this.altoNivel = 3,
+    this.fondoNivel = 12,
+    this.altoSuperiorRefri = 18,
+  }) : esquinas = esquinas ?? [];
 
   /// Aplica los estándares del censo (para tramos nuevos).
   Tramo estandar() {
@@ -106,6 +123,9 @@ class Tramo {
   }
 
   double get largoPies => largoPulg / 12;
+
+  /// Lo que queda para el refri debajo del gabinete.
+  double get huecoRefri => alto - altoSuperiorRefri;
   bool get esMensula => tipo == TipoTramo.repisa && clave == claveMensula;
 
   Map<String, dynamic> toJson() => {
@@ -138,6 +158,13 @@ class Tramo {
     'tarjaAntifugas': tarjaAntifugas,
     'esquineroCodigo': esquineroCodigo,
     'parrilla': parrilla,
+    'esquinas': esquinas,
+    'largoEsquinas': largoEsquinas,
+    'vuelo': vuelo,
+    'segundoNivel': segundoNivel,
+    'altoNivel': altoNivel,
+    'fondoNivel': fondoNivel,
+    'altoSuperiorRefri': altoSuperiorRefri,
   };
 
   factory Tramo.fromJson(Map<String, dynamic> j) => Tramo(
@@ -170,6 +197,13 @@ class Tramo {
     tarjaAntifugas: j['tarjaAntifugas'] ?? false,
     esquineroCodigo: j['esquineroCodigo'] ?? 'ER36',
     parrilla: (j['parrilla'] as num?)?.toInt() ?? 0,
+    esquinas: ((j['esquinas'] ?? []) as List).cast<String>().toList(),
+    largoEsquinas: (j['largoEsquinas'] as num?)?.toDouble() ?? 0,
+    vuelo: (j['vuelo'] as num?)?.toDouble() ?? 12,
+    segundoNivel: j['segundoNivel'] ?? false,
+    altoNivel: (j['altoNivel'] as num?)?.toDouble() ?? 3,
+    fondoNivel: (j['fondoNivel'] as num?)?.toDouble() ?? 12,
+    altoSuperiorRefri: (j['altoSuperiorRefri'] as num?)?.toDouble() ?? 18,
   );
 }
 
@@ -233,6 +267,21 @@ class Despiece {
   List<Pieza> get esquineros => _gabs.where((p) => p.tipo == 'BL' || p.tipo == 'BD' || p.tipo == 'BE').toList();
   List<Pieza> get paneles => m.catalogo.where((p) => p.grupo == 'panel' && p.codigo.isNotEmpty).toList();
   List<Pieza> get piezas => _gabs.toList();
+
+  /// Gabinete de encima del refri: el del catálogo si existe con esa medida; si no, a medida.
+  Pieza superiorRefri(double ancho, double alto, double fondo) {
+    for (final p in _gabs) {
+      if (p.tipo == 'W' && p.codigo.startsWith('W') && p.ancho == ancho && p.alto == alto && p.fondo == fondo) return p;
+    }
+    return piezaParametrica(
+      tipo: 'W',
+      ancho: ancho,
+      alto: alto,
+      fondo: fondo,
+      bisagras: 2.0 * bisagrasPorPuerta(alto),
+      codigo: 'W${_f(ancho)}x${_f(alto)}·esp',
+    );
+  }
 
   Pieza? _porCodigo(String c) {
     for (final p in m.catalogo) {
@@ -315,7 +364,7 @@ class Despiece {
       switch (t.tipo) {
         case TipoTramo.inferior:
         case TipoTramo.isla:
-          final fondo = t.tipo == TipoTramo.isla ? 24.0 : t.fondo;
+          final fondo = t.fondo;
           final catalogoTieneFondo = basesPorAncho(fondo).isNotEmpty;
           var resto = t.largoPulg;
           if (t.tipo == TipoTramo.inferior && t.esquineros > 0) {
@@ -325,6 +374,11 @@ class Despiece {
             gab(ajustar(esq, catalogoTieneFondo ? esq.fondo : fondo), t.esquineros.toDouble());
             resto -= nominal * t.esquineros;
           }
+          for (final c in t.esquinas) {
+            final esq = _porCodigo(c);
+            if (esq != null) gab(esq, 1);
+          }
+          resto -= t.largoEsquinas;
           if (t.tarja > 0) {
             final sb = _porCodigo('${t.tarjaAntifugas ? 'SBA' : 'SB'}${t.tarja}') ?? _porCodigo('SB${t.tarja}');
             if (sb != null) {
@@ -348,8 +402,10 @@ class Despiece {
               resto -= bp.ancho;
             }
           }
-          final bases = catalogoTieneFondo && basesPorAncho(fondo, puertaAlta: t.puertaAlta).isNotEmpty
-              ? basesPorAncho(fondo, puertaAlta: t.puertaAlta)
+          // En el catálogo, las bases de barra (12″) ya son de puerta alta.
+          final alta = t.puertaAlta && !(t.tipo == TipoTramo.isla && fondo == 12);
+          final bases = catalogoTieneFondo && basesPorAncho(fondo, puertaAlta: alta).isNotEmpty
+              ? basesPorAncho(fondo, puertaAlta: alta)
               : basesPorAncho(24, puertaAlta: t.puertaAlta);
           if (!catalogoTieneFondo) d.notas.add('$origen: fondo de ${_f(fondo)}" fuera de catálogo, calculado con las fórmulas del Excel.');
           if (resto > 0) {
@@ -367,7 +423,11 @@ class Despiece {
             final pa = _porCodigo('PA1C');
             if (pa != null) {
               if (t.panelTrasero && t.largoPulg > 0) {
-                d.paneles.add(LineaPanel(clave: pa.clave, ancho: t.largoPulg, alto: 30.5, acabado: ac, origen: origen));
+                // Con desayunador, la vista de atrás sube hasta el segundo nivel.
+                d.paneles.add(LineaPanel(clave: pa.clave, ancho: t.largoPulg, alto: 30.5 + (t.segundoNivel ? t.altoNivel : 0), acabado: ac, origen: origen));
+              }
+              if (t.segundoNivel && t.altoNivel > 0 && t.largoPulg > 0) {
+                d.paneles.add(LineaPanel(clave: pa.clave, ancho: t.largoPulg, alto: t.altoNivel, acabado: ac, origen: origen));
               }
               if (t.costados > 0) {
                 d.paneles.add(LineaPanel(clave: pa.clave, cant: t.costados.toDouble(), ancho: fondo, alto: 30.5, acabado: ac, origen: origen));
@@ -426,6 +486,17 @@ class Despiece {
           );
           if (t.soportes && !t.esMensula) d.soportesL += soportesPorRepisa(m, t.largoPulg) * t.cant;
           if (t.largoPulg > 96) d.notas.add('$origen: mide más de 96" (una hoja); conviene partirla en dos.');
+        case TipoTramo.refri:
+          // Costados de piso a techo (dos caras) y un gabinete encima del refri.
+          if (t.largoPulg <= 0) break;
+          if (t.altoSuperiorRefri > 0) {
+            final w = superiorRefri(t.largoPulg, t.altoSuperiorRefri, t.fondo);
+            gab(w, t.cant);
+          }
+          if (t.costados > 0) {
+            d.paneles.add(LineaPanel(clave: claveRepisa, cant: t.costados * t.cant, ancho: t.fondo + 1, alto: t.alto, acabado: ac, origen: origen));
+          }
+          if (t.alto > 96) d.notas.add('$origen: los costados miden más de 96" (una hoja).');
         case TipoTramo.panel:
           final p = m.porClave[t.clave];
           if (p != null) {
