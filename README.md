@@ -16,6 +16,9 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
    La isla, la torre de refrigerador (`TipoTramo.refri`: costados y gabinete de encima), torres sueltas, paneles y piezas se capturan aparte como tramos.
    Los clósets (lineal, en L o en U) no usan muros: se captura el ancho de cada mueble y
    `lib/motor/closet.dart` resta las esquinas y agrega tubos, costados y remate.
+   La **vista de planta** (`lib/motor/planta.dart`, dibujada en `lib/ui/planta.dart`) une los muros en las esquinas marcadas.
+   El orden de la tarja, estufa y demás (`Muro.posiciones`), la unión (`Muro.union`) y el lugar de la isla
+   (`Tramo.plantaX/Y`) se cambian en "Acomodar" y no afectan el precio.
 2. La app divide cada tramo en módulos reales del catálogo del Excel (BA, DR, SB, W, PA…)
    de hasta 36″. Ejemplo: 10 ft de inferiores = 4 × BA30.
 3. Cada módulo se costea igual que en el Excel (tableros, frentes, cantos, tornillería,
@@ -103,6 +106,7 @@ python3 herramientas/preparar_web.py build/web   # para que abra sin internet y 
 - `lib/datos/descripcion.dart` descripción y "no incluye" del PDF del cliente (se arman solos; cada cotización puede traer los suyos)
 - `lib/ui/pdf_page.dart` datos del cliente, textos y foto antes de crear el PDF; `lib/ui/pdf.dart` lo dibuja
   con el formato de las cotizaciones de Excel. La foto se guarda aparte de la cotización (`foto_<id>`).
+- `lib/datos/prompt.dart` texto para generar una imagen del proyecto; sin precios ni datos del cliente
 - `assets/fuentes/` Poppins (licencia OFL), la letra del PDF del cliente
 - `lib/ui/` pantallas y PDF (interno y para cliente)
 - `lib/ui/estilo.dart` tema y piezas comunes; `Seccion` es el punto que se esconde o despliega con su flechita y `Abiertas` recuerda cuáles están abiertos en cada pantalla

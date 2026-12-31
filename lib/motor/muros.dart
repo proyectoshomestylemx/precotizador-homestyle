@@ -313,6 +313,11 @@ class Segmento {
   const Segmento(this.nombre, this.ancho, this.clase);
 }
 
+/// Cómo se une un muro con el anterior en la vista de planta.
+enum UnionMuro { automatica, derecha, izquierda, enfrente, aparte }
+
+Map<String, double> _posiciones(dynamic j) => {for (final e in ((j ?? {}) as Map).entries) e.key.toString(): (e.value as num).toDouble()};
+
 /// Muro capturado con su medida total; la app resta esquinas, torres y huecos.
 class Muro {
   String nombre;
@@ -343,6 +348,10 @@ class Muro {
   bool costadosAuto; // costados de refri y de lados visibles
   List<RepisaMuro> repisas; // ménsulas y repisas de este muro
   Barra? barra; // barra unida a este muro
+  // Vista de planta: no cambia el precio.
+  UnionMuro union; // cómo se une con el muro anterior
+  double? separacion; // de frente al anterior: pulgadas entre los dos muros
+  Map<String, double> posiciones; // dónde empieza la tarja, la estufa..., desde la punta izquierda
 
   Muro({
     this.nombre = 'Muro',
@@ -372,7 +381,11 @@ class Muro {
     this.costadosAuto = true,
     List<RepisaMuro>? repisas,
     this.barra,
+    this.union = UnionMuro.automatica,
+    this.separacion,
+    Map<String, double>? posiciones,
   }) : repisas = repisas ?? [],
+       posiciones = posiciones ?? {},
        izquierda = izquierda ?? Punta(),
        derecha = derecha ?? Punta();
 
@@ -404,6 +417,9 @@ class Muro {
     'costadosAuto': costadosAuto,
     'repisas': repisas.map((x) => x.toJson()).toList(),
     'barra': barra?.toJson(),
+    'union': union.name,
+    'separacion': separacion,
+    'posiciones': posiciones,
   };
 
   factory Muro.fromJson(Map<String, dynamic> j) => Muro(
@@ -436,6 +452,9 @@ class Muro {
     costadosAuto: j['costadosAuto'] ?? false,
     repisas: ((j['repisas'] ?? []) as List).map((e) => RepisaMuro.fromJson(e)).toList(),
     barra: j['barra'] == null ? null : Barra.fromJson(j['barra']),
+    union: UnionMuro.values.firstWhere((x) => x.name == j['union'], orElse: () => UnionMuro.automatica),
+    separacion: (j['separacion'] as num?)?.toDouble(),
+    posiciones: _posiciones(j['posiciones']),
   );
 
   static const double esquina = 36;
@@ -726,7 +745,8 @@ class Muro {
     for (final p in puntas.where((p) => p.tipo == TipoPunta.hueco && p.refri && costadosAuto)) 'refri de ${_n(p.ancho)}″ con costados',
   ];
 
-  Segmento _seg(Modelo m, Punta p, {required bool abajo}) {
+  /// Lo que ocupa una punta, abajo o arriba.
+  Segmento segmentoPunta(Modelo m, Punta p, {required bool abajo}) {
     final a = anchoPunta(m, p, abajo: abajo);
     if (!abajo && eligeArriba(p)) {
       return switch (arribaDe(m, p)) {
@@ -748,7 +768,7 @@ class Muro {
   }
 
   List<Segmento> cinta(Modelo m, {required bool abajo}) {
-    final out = <Segmento>[_seg(m, izquierda, abajo: abajo)];
+    final out = <Segmento>[segmentoPunta(m, izquierda, abajo: abajo)];
     final b = barra;
     final segBarra = b == null
         ? null
@@ -777,7 +797,7 @@ class Muro {
       }
     }
     if (segBarra != null && b!.derecha) out.add(segBarra);
-    out.add(_seg(m, derecha, abajo: abajo));
+    out.add(segmentoPunta(m, derecha, abajo: abajo));
     return out.where((s) => s.ancho.abs() > 0.001).toList();
   }
 

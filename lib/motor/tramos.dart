@@ -73,6 +73,10 @@ class Tramo {
   double fondoNivel;
   // Torre de refrigerador: largoPulg = ancho del refri, alto = altura total.
   double altoSuperiorRefri;
+  // Vista de planta: esquina del mueble medida desde la punta izquierda del muro principal (null = automático).
+  double? plantaX;
+  double? plantaY;
+  bool plantaGirado;
 
   Tramo({
     required this.tipo,
@@ -111,6 +115,9 @@ class Tramo {
     this.altoNivel = 3,
     this.fondoNivel = 12,
     this.altoSuperiorRefri = 18,
+    this.plantaX,
+    this.plantaY,
+    this.plantaGirado = false,
   }) : esquinas = esquinas ?? [];
 
   /// Aplica los estándares del censo (para tramos nuevos).
@@ -165,6 +172,9 @@ class Tramo {
     'altoNivel': altoNivel,
     'fondoNivel': fondoNivel,
     'altoSuperiorRefri': altoSuperiorRefri,
+    'plantaX': plantaX,
+    'plantaY': plantaY,
+    'plantaGirado': plantaGirado,
   };
 
   factory Tramo.fromJson(Map<String, dynamic> j) => Tramo(
@@ -204,6 +214,9 @@ class Tramo {
     altoNivel: (j['altoNivel'] as num?)?.toDouble() ?? 3,
     fondoNivel: (j['fondoNivel'] as num?)?.toDouble() ?? 12,
     altoSuperiorRefri: (j['altoSuperiorRefri'] as num?)?.toDouble() ?? 18,
+    plantaX: (j['plantaX'] as num?)?.toDouble(),
+    plantaY: (j['plantaY'] as num?)?.toDouble(),
+    plantaGirado: j['plantaGirado'] ?? false,
   );
 }
 

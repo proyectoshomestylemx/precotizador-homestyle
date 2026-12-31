@@ -53,6 +53,9 @@ class Proyecto {
   /// 'rapido' (ventas en sitio, estándares) o 'detallado' (diseño, todo a la vista).
   String modo;
 
+  /// Cuartos de vuelta de la vista de planta.
+  int giroPlanta;
+
   // Lo que sale en el PDF del cliente.
   String telefono;
   String direccion;
@@ -91,6 +94,7 @@ class Proyecto {
     this.descuento = 0,
     this.tasaIva = 0.08,
     this.modo = 'detallado',
+    this.giroPlanta = 0,
     this.telefono = '',
     this.direccion = '',
     this.folio = '',
@@ -212,6 +216,7 @@ class Proyecto {
     'descuento': descuento,
     'tasaIva': tasaIva,
     'modo': modo,
+    'giroPlanta': giroPlanta,
     'telefono': telefono,
     'direccion': direccion,
     'folio': folio,
@@ -260,6 +265,7 @@ class Proyecto {
       descuento: (j['descuento'] as num?)?.toDouble() ?? 0,
       tasaIva: (j['tasaIva'] as num?)?.toDouble() ?? 0.08,
       modo: j['modo'] ?? 'detallado',
+      giroPlanta: (j['giroPlanta'] as num?)?.toInt() ?? 0,
       telefono: j['telefono'] ?? '',
       direccion: j['direccion'] ?? '',
       folio: j['folio'] ?? '',

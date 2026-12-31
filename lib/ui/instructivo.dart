@@ -221,6 +221,14 @@ const instructivo = <Capitulo>[
     Opcion('Maletero', 'El gabinete que va arriba del clóset.', Icons.luggage_outlined),
     Consejo('En todos cambias ancho, alto, fondo, puertas, cajones y entrepaños. Si pones 0 puertas y 0 cajones, queda abierto.'),
   ]),
+  Capitulo('Vista de planta', 'El plano con todos los muros', Icons.architecture_outlined, [
+    Texto('Aparece debajo de los muros. Los dibuja desde arriba y a escala, unidos en las esquinas que marcaste, con la medida de cada mueble.'),
+    Opcion('Línea punteada', 'Son los gabinetes de arriba, las ménsulas o las repisas.'),
+    Opcion('Girar', 'Da un cuarto de vuelta al plano para verlo como está la casa.', Icons.rotate_right),
+    Opcion('Ver en grande', 'Lo abre a pantalla completa. Con dos dedos lo acercas.', Icons.zoom_out_map),
+    Opcion('Acomodar', 'Mueve la tarja, la estufa, las cajoneras y la isla a su lugar, y dice cómo se une cada muro. No cambia el precio.'),
+    Consejo('La app no sabe dónde va la tarja ni la estufa: las reparte. Ponlas en su lugar antes de usar el plano o el prompt para imagen.'),
+  ]),
   Capitulo('Paso 3: Gabinetería', 'Colores, jaladeras y cierre', Icons.looks_3_outlined, [
     Imagen('gabineteria', 'Color, jaladera y cierre'),
     Opcion(
@@ -258,6 +266,11 @@ const instructivo = <Capitulo>[
     Opcion('Precotización PDF para cliente', 'Abre los datos del PDF. Los revisas y tocas "Crear PDF".', Icons.request_quote_outlined),
     Opcion('Desglose y ajustes', 'Muestra los costos y deja corregir un importe a mano. Solo para uso interno.', Icons.tune),
     Opcion('Reporte interno', 'Trae costos y módulos. No se lo mandes al cliente.', Icons.lock_outline),
+    Opcion(
+      'Prompt para imagen',
+      'Copia un texto con la distribución, las medidas y los colores para pegarlo en un generador de imágenes. No lleva precios ni datos del cliente.',
+      Icons.image_outlined,
+    ),
     Titulo('Los datos del PDF'),
     Imagen('pdf_datos', 'Lo que se revisa antes de crear el PDF'),
     Opcion('Datos del cliente', 'Teléfono, dirección, No. de proyecto, método de pago y si requiere factura.'),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../modelo/modelo.dart';
 import '../motor/calculo.dart';
 import '../motor/muros.dart';
+import '../motor/planta.dart';
 import '../motor/tramos.dart';
 import 'acabado_editor.dart';
 import 'estilo.dart';
@@ -139,7 +140,7 @@ class PlantaMuro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (muro.largo <= 0) return const SizedBox.shrink();
-    final g = _Planta(modelo, muro, bancos: true);
+    final g = GeometriaMuro(modelo, muro);
     return LayoutBuilder(
       builder: (_, c) {
         final e = math.min(c.maxWidth / g.area.width, altoMaximo / g.area.height);
@@ -151,139 +152,49 @@ class PlantaMuro extends StatelessWidget {
   }
 }
 
-class _Caja {
-  final Rect r;
-  final String clase;
-  final String texto;
-  final Rect? ele; // segunda parte de una pieza en L
-  const _Caja(this.r, this.clase, [this.texto = '', this.ele]);
+/// Texto centrado en una caja: se encoge para caber, gira si la caja es angosta y no se dibuja si no se leería.
+bool textoEnCaja(
+  Canvas c,
+  String s,
+  Rect r, {
+  double tam = 11.5,
+  FontWeight peso = FontWeight.w700,
+  bool gira = true,
+  double minimo = .45,
+  Color color = _tinta,
+}) {
+  final girar = gira && r.height > r.width * 1.6;
+  final w = girar ? r.height : r.width, h = girar ? r.width : r.height;
+  final tp = TextPainter(
+    text: TextSpan(
+      text: girar ? s.replaceAll('\n', ' ') : s,
+      style: TextStyle(fontFamily: 'Roboto', color: color, fontSize: tam, fontWeight: peso, height: 1.15),
+    ),
+    textAlign: TextAlign.center,
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final k = math.min(1.0, math.min((w - 3) / tp.width, (h - 2) / tp.height));
+  if (k < minimo) return false;
+  c.save();
+  c.translate(r.center.dx, r.center.dy);
+  if (girar) c.rotate(-math.pi / 2);
+  c.scale(k);
+  tp.paint(c, Offset(-tp.width / 2, -tp.height / 2));
+  c.restore();
+  return true;
 }
 
-/// Geometría en pulgadas: x a lo largo del muro, y hacia el cuarto (0 = pared).
-class _Planta {
-  final cajas = <_Caja>[];
-  final paredes = <Rect>[];
-  final vuelos = <Rect>[];
-  final superiores = <Rect>[];
-  final sillas = <Offset>[];
-  late Rect area;
-
-  _Planta(Modelo m, Muro x, {bool bancos = true}) {
-    final b = x.barra;
-    final l = x.largo;
-    const grueso = 5.0;
-    bool barraEn(bool der) => b != null && b.derecha == der;
-
-    // Pared principal: se alarga donde la barra sale de ella y termina donde sigue derecho.
-    final sale = b != null && b.saleDelMuro;
-    final izqExtra = sale && !b.derecha ? 26.0 : 0.0;
-    final derExtra = sale && b.derecha ? 26.0 : 0.0;
-    paredes.add(Rect.fromLTRB(-izqExtra, -grueso, l + derExtra, 0));
-
-    double punta(Punta p, bool der) {
-      final a = x.anchoPunta(m, p, abajo: true);
-      Rect r(double u0, double u1, double y0, double y1) => der ? Rect.fromLTRB(l - u1, y0, l - u0, y1) : Rect.fromLTRB(u0, y0, u1, y1);
-      final conPared = p.tipo != TipoPunta.libre && !(barraEn(der) && b!.forma != FormaBarra.pegada);
-      if (conPared) paredes.add(der ? Rect.fromLTRB(l, -grueso, l + grueso, 42) : Rect.fromLTRB(-grueso, -grueso, 0, 42));
-      switch (p.tipo) {
-        case TipoPunta.esquinero || TipoPunta.esquinaOtroMuro:
-          final c = p.tipo == TipoPunta.esquinero ? 'esquinero' : 'esquina';
-          cajas.add(_Caja(r(0, a, 0, 24), c, 'Esquina\n${numero(a)}″', r(0, 24, 0, 36)));
-        case TipoPunta.torre:
-          cajas.add(_Caja(r(0, a, 0, p.fondo), 'torre', 'Torre\n${numero(a)}″'));
-        case TipoPunta.hueco:
-          cajas.add(_Caja(r(0, a, 0, 28), 'hueco', '${p.refri ? 'Refri' : 'Hueco'}\n${numero(a)}″'));
-        default:
-      }
-      return a;
+/// Contorno con línea punteada.
+void punteado(Canvas c, Path forma, Paint p) {
+  for (final m in forma.computeMetrics()) {
+    for (var s = 0.0; s < m.length; s += 7) {
+      c.drawPath(m.extractPath(s, math.min(s + 4, m.length)), p);
     }
-
-    var x0 = punta(x.izquierda, false);
-    var x1 = l - punta(x.derecha, true);
-    if (b != null) {
-      final ini = b.derecha ? x1 : x0;
-      // u = distancia desde la punta hacia adentro del muro.
-      Rect r(double u0, double u1, double y0, double y1) => b.derecha ? Rect.fromLTRB(ini - u1, y0, ini - u0, y1) : Rect.fromLTRB(ini + u0, y0, ini + u1, y1);
-      Offset o(double u, double y) => Offset(b.derecha ? ini - u : ini + u, y);
-      final f = b.fondo, lg = math.max(b.largo, f);
-      final texto = 'Barra\n${numero(b.largo)}″';
-      final v = b.segundoNivel ? b.fondoNivel : b.vuelo;
-      void afuera(Rect z) => b.segundoNivel ? cajas.add(_Caja(z, 'nivel', '+${numero(b.altoNivel)}″')) : vuelos.add(z);
-      switch (b.forma) {
-        case FormaBarra.peninsula || FormaBarra.vuelta:
-          final desde = b.conEsquinero ? math.min(36.0, lg) : 0.0;
-          final vuelta = b.daVuelta ? math.max(b.largoVuelta, f) : 0.0;
-          if (v > 0) afuera(r(-v, 0, 0, lg + (b.daVuelta ? v : 0)));
-          if (v > 0 && b.daVuelta) afuera(r(0, vuelta, lg, lg + v));
-          if (b.conEsquinero) {
-            cajas.add(_Caja(r(0, b.ocupaAbajo, 0, 24), 'esquinero', 'Esq.', r(0, f, 0, desde)));
-          }
-          final alto = b.daVuelta && b.cabeEquipo ? lg - 36 : lg;
-          if (alto > desde) cajas.add(_Caja(r(0, f, desde, b.daVuelta && !b.cabeEquipo ? lg - f : alto), 'barra', texto));
-          if (b.daVuelta) {
-            if (b.cabeEquipo) {
-              cajas.add(_Caja(r(0, math.min(36, vuelta), lg - f, lg), 'esquinero', 'Esq.', r(0, f, lg - 36, lg)));
-            }
-            final u0 = b.cabeEquipo ? 36.0 : 0.0;
-            if (vuelta > u0) cajas.add(_Caja(r(u0, vuelta, lg - f, lg), 'barra', 'Vuelta ${numero(b.largoVuelta)}″'));
-          }
-          for (var y = math.max(34.0, desde); y < lg - 6; y += 22) {
-            sillas.add(o(-v - 7, y));
-          }
-          if (b.daVuelta) {
-            for (var u = 14.0; u < vuelta - 4; u += 22) {
-              sillas.add(o(u, lg + v + 7));
-            }
-          }
-        case FormaBarra.recta:
-          final y0 = 24 - f;
-          final dir = Rect.fromLTRB(b.derecha ? l : -lg, y0, b.derecha ? l + lg : 0, 24);
-          if (v > 0) afuera(Rect.fromLTRB(dir.left, y0 - v, dir.right, y0));
-          cajas.add(_Caja(dir, 'barra', texto));
-          for (var s = 14.0; s < lg - 4; s += 22) {
-            sillas.add(Offset(dir.left + s, y0 - v - 7));
-          }
-        case FormaBarra.pegada:
-          final nv = b.segundoNivel ? math.min(b.fondoNivel, f * .5) : 0.0;
-          cajas.add(_Caja(r(0, lg, nv, f), 'barra', texto));
-          if (nv > 0) cajas.add(_Caja(r(0, lg, 0, nv), 'nivel', '+${numero(b.altoNivel)}″'));
-          for (var u = 14.0; u < lg - 4; u += 22) {
-            sillas.add(o(u, f + 8));
-          }
-      }
-      if (b.derecha) {
-        x1 -= b.ocupaAbajo;
-      } else {
-        x0 += b.ocupaAbajo;
-      }
-    }
-    if (x.inferiores) {
-      final n = x.netoInferior(m);
-      if (n > 0) cajas.add(_Caja(Rect.fromLTWH(x0, 0, n, x.fondoInferior), 'inferior', 'Inferiores\n${numero(n)}″'));
-      if (n > 0) x0 += n;
-      for (final (t, a) in [('Estufa', x.huecoEstufa), ('Hueco', x.huecoInferior)]) {
-        if (a > 0) cajas.add(_Caja(Rect.fromLTWH(x0, 0, a, 25), 'hueco', '$t\n${numero(a)}″'));
-        x0 += a;
-      }
-    }
-    if (x.superiores) {
-      var u = 0.0;
-      for (final s in x.cinta(m, abajo: false)) {
-        if ((s.clase == 'superior' || s.clase == 'esquinero') && s.ancho > 0) superiores.add(Rect.fromLTWH(u, 0, s.ancho, x.fondoSuperior));
-        u += math.max(0, s.ancho);
-      }
-    }
-    if (!bancos) sillas.clear();
-    var a = paredes.first;
-    for (final r in [...paredes, ...vuelos, for (final c in cajas) c.r, for (final s in sillas) Rect.fromCircle(center: s, radius: 6)]) {
-      a = a.expandToInclude(r);
-    }
-    area = Rect.fromLTRB(a.left - 2, a.top - 14, a.right + 2, a.bottom + 2);
   }
 }
 
 class _PintorPlanta extends CustomPainter {
-  final _Planta g;
+  final GeometriaMuro g;
   final double e;
   final bool etiquetas;
   final String nombre;
@@ -291,42 +202,9 @@ class _PintorPlanta extends CustomPainter {
 
   Rect _r(Rect r) => Rect.fromLTRB((r.left - g.area.left) * e, (r.top - g.area.top) * e, (r.right - g.area.left) * e, (r.bottom - g.area.top) * e);
 
-  void _texto(Canvas c, String s, Rect r, {double tam = 11.5, FontWeight peso = FontWeight.w700, bool gira = true}) {
-    final girar = gira && r.height > r.width * 1.6;
-    final w = girar ? r.height : r.width, h = girar ? r.width : r.height;
-    final t = girar ? s.replaceAll('\n', ' ') : s;
-    var tp = TextPainter(
-      text: TextSpan(
-        text: t,
-        style: TextStyle(fontFamily: 'Roboto', color: _tinta, fontSize: tam, fontWeight: peso, height: 1.15),
-      ),
-      textAlign: TextAlign.center,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final k = math.min(1.0, math.min((w - 3) / tp.width, (h - 2) / tp.height));
-    if (k < .45) return;
-    c.save();
-    c.translate(r.center.dx, r.center.dy);
-    if (girar) c.rotate(-math.pi / 2);
-    c.scale(k);
-    tp.paint(c, Offset(-tp.width / 2, -tp.height / 2));
-    c.restore();
-  }
-
-  void _punteado(Canvas c, Rect r, Paint p) {
-    void linea(Offset a, Offset b) {
-      final d = (b - a).distance;
-      if (d <= 0) return;
-      final u = (b - a) / d;
-      for (var s = 0.0; s < d; s += 7) {
-        c.drawLine(a + u * s, a + u * math.min(s + 4, d), p);
-      }
-    }
-
-    linea(r.topLeft, r.topRight);
-    linea(r.topRight, r.bottomRight);
-    linea(r.bottomRight, r.bottomLeft);
-    linea(r.bottomLeft, r.topLeft);
+  Path _forma(CajaMuro x) {
+    final a = Path()..addRect(_r(x.r));
+    return x.ele == null ? a : Path.combine(PathOperation.union, a, Path()..addRect(_r(x.ele!)));
   }
 
   @override
@@ -343,12 +221,17 @@ class _PintorPlanta extends CustomPainter {
     borde.strokeWidth = 1.1;
     for (final v in g.vuelos) {
       c.drawRect(_r(v), Paint()..color = const Color(0xFFF3F4EC));
-      _punteado(c, _r(v), Paint()..color = const Color(0xFF7A7F70));
-      if (etiquetas) _texto(c, 'cubierta', _r(v), tam: 9.5, peso: FontWeight.w500);
+      punteado(
+        c,
+        Path()..addRect(_r(v)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0xFF7A7F70),
+      );
+      if (etiquetas) textoEnCaja(c, 'cubierta', _r(v), tam: 9.5, peso: FontWeight.w500);
     }
     for (final x in g.cajas) {
-      var forma = Path()..addRect(_r(x.r));
-      if (x.ele != null) forma = Path.combine(PathOperation.union, forma, Path()..addRect(_r(x.ele!)));
+      final forma = _forma(x);
       c.drawPath(forma, Paint()..color = coloresMueble[x.clase] ?? const Color(0xFFE3E5DE));
       c.drawPath(forma, borde);
     }
@@ -356,19 +239,20 @@ class _PintorPlanta extends CustomPainter {
       for (final x in g.cajas) {
         if (x.texto.isEmpty) continue;
         // El texto va debajo de la línea de los gabinetes de arriba.
-        final tapa = g.superiores.where((s) => s.overlaps(x.r)).firstOrNull;
+        final tapa = g.superiores.where((s) => s.r.overlaps(x.r)).firstOrNull?.r;
         final cabe = tapa != null && x.r.top == 0 && x.r.width >= x.r.height && x.r.bottom - tapa.bottom >= 9;
         cabe
-            ? _texto(c, x.texto.replaceAll('\n', ' '), _r(Rect.fromLTRB(x.r.left, tapa.bottom, x.r.right, x.r.bottom)), gira: false)
-            : _texto(c, x.texto, _r(x.r));
+            ? textoEnCaja(c, x.texto.replaceAll('\n', ' '), _r(Rect.fromLTRB(x.r.left, tapa.bottom, x.r.right, x.r.bottom)), gira: false)
+            : textoEnCaja(c, x.texto, _r(x.r));
       }
     }
     final arriba = Paint()
+      ..style = PaintingStyle.stroke
       ..color = const Color(0xFF7A4FC0)
       ..strokeWidth = 1.4;
     if (etiquetas) {
       for (final s in g.superiores) {
-        _punteado(c, _r(s), arriba);
+        if (s.clase != 'repisa') punteado(c, _forma(s), arriba);
       }
     }
     for (final p in g.paredes) {
@@ -376,7 +260,7 @@ class _PintorPlanta extends CustomPainter {
     }
     if (etiquetas) {
       final p = g.paredes.first;
-      _texto(c, nombre, _r(Rect.fromLTRB(p.left, p.top - 12, p.right, p.top)), gira: false);
+      textoEnCaja(c, nombre, _r(Rect.fromLTRB(p.left, p.top - 12, p.right, p.top)), gira: false);
     }
   }
 
