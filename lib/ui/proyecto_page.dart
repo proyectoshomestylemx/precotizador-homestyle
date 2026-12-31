@@ -77,13 +77,10 @@ class _ProyectoPageState extends State<ProyectoPage> {
     if (t != null) _cambio(() => p.tramos.add(t));
   }
 
-  /// Melamina blanca arriba, con la misma jaladera de abajo.
-  Acabado? _supBlanco() {
-    final b = blancos(widget.repo.modelo).firstOrNull?.$2;
-    return b
-      ?..jaladera = p.acabado.jaladera
-      ..modeloJaladera = p.acabado.modeloJaladera;
-  }
+  /// Color propio de los superiores: parte del blanco de BestBoard, con la misma jaladera de abajo.
+  Acabado _otroColor() => (blancoBestBoard(widget.repo.modelo) ?? p.acabado.copia())
+    ..jaladera = p.acabado.jaladera
+    ..modeloJaladera = p.acabado.modeloJaladera;
 
   /// Ménsulas o repisas que no van en un muro capturado.
   Future<void> _agregarRepisa() async {
@@ -350,7 +347,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
     final cierre = cierres.isEmpty ? 'Estándar' : cierres.first;
     final cierreMixto = cierres.toSet().length > 1;
     String corto(String c) => c.replaceAll(' de 3/4"', '');
-    final ahora = 'Ahora: ${corto((acabadoSup ?? p.acabado).color)}${acabadoSup == null ? ', igual que abajo' : ''}.';
+    String textoAcabado(Acabado a) => '${a.marca} ${corto(a.color)} · ${a.jaladera == 'Ninguna' ? 'sin jaladera' : 'jaladera ${a.jaladera}'}';
     final modulos = r.partidas.fold(0.0, (a, x) => a + x.cant);
 
     Widget dos(Widget a, Widget b) => angosto
@@ -641,27 +638,20 @@ class _ProyectoPageState extends State<ProyectoPage> {
             if (!p.cadena.esCosto) ('Factor', '× ${cot.precio.factor.toStringAsFixed(2)}'),
           ],
           hijos: [
-            _seccion(
-              'color',
-              acabadoSup == null ? 'Color de todos los gabinetes' : 'Color de abajo: inferiores, torres, barra e isla',
-              resumen: '${corto(p.acabado.color)} · ${p.acabado.jaladera == 'Ninguna' ? 'sin jaladera' : 'jaladera ${p.acabado.jaladera}'}',
-              hijos: [AcabadoEditor(modelo: m, acabado: p.acabado, onChanged: (a) => _cambio(() => p.acabado = a))],
-            ),
+            // Primero los superiores y después los inferiores, como se ve la cocina.
             _seccion(
               'colorArriba',
-              'Color de los gabinetes de arriba',
-              inicial: false,
-              ayuda: ahora,
-              resumen: ahora,
+              'Color de los gabinetes superiores',
+              inicial: p.producto != 'Closet',
+              resumen: acabadoSup == null ? 'Igual que los inferiores: ${corto(p.acabado.color)}' : textoAcabado(acabadoSup),
               hijos: [
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final (nombre, elegido, poner) in [
-                      ('Igual que abajo', acabadoSup == null, () => null),
-                      ('Blancos', acabadoSup != null && esBlanco(acabadoSup), _supBlanco),
-                      ('Otro color', acabadoSup != null && !esBlanco(acabadoSup), () => p.acabado.copia()),
+                      ('Igual que los inferiores', acabadoSup == null, () => null),
+                      ('Otro color', acabadoSup != null, _otroColor),
                     ])
                       ChoiceChip(
                         label: Text(nombre),
@@ -677,6 +667,13 @@ class _ProyectoPageState extends State<ProyectoPage> {
                 const SizedBox(height: 10),
                 if (acabadoSup != null) AcabadoEditor(modelo: m, acabado: acabadoSup, onChanged: (a) => _cambio(() => p.ponerSuperiores(a))),
               ],
+            ),
+            _seccion(
+              'color',
+              p.producto == 'Closet' && acabadoSup == null ? 'Color de los muebles' : 'Color de los gabinetes inferiores',
+              ayuda: p.producto == 'Closet' ? null : 'También es el de torres, barra e isla.',
+              resumen: textoAcabado(p.acabado),
+              hijos: [AcabadoEditor(modelo: m, acabado: p.acabado, onChanged: (a) => _cambio(() => p.acabado = a))],
             ),
             _seccion(
               'herrajes',

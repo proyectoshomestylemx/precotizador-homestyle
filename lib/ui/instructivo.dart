@@ -223,10 +223,13 @@ const instructivo = <Capitulo>[
   ]),
   Capitulo('Paso 3: Gabinetería', 'Colores, jaladeras y cierre', Icons.looks_3_outlined, [
     Imagen('gabineteria', 'Color, jaladera y cierre'),
-    Opcion('Blanco melamina, brillante o mate', 'Pone los gabinetes en blanco de un toque. "Blanco melamina" es el más económico.'),
-    Opcion('Línea, Marca y Color', 'El material de las puertas y frentes, para maderas y otros colores.'),
+    Opcion(
+      'Color de los gabinetes superiores',
+      'Va primero. "Igual que los inferiores" usa el mismo color; "Otro color" empieza en blanco de BestBoard y lo puedes cambiar.',
+    ),
+    Opcion('Color de los gabinetes inferiores', 'También es el color de las torres, la barra y la isla.'),
+    Opcion('Línea, Marca y Color', 'El material de los frentes. Para blanco, elige la marca BestBoard y el color "Blanca".'),
     Opcion('Jaladera', 'Ninguna, HandyHome o Integrada, y su modelo.'),
-    Opcion('Color de los gabinetes de arriba', '"Igual que abajo", "Blancos" u "Otro color". El renglón "Ahora" te dice cuál tienen puesto.'),
     Opcion('Sistema de cierre', 'Sencillo o lento, para puertas y cajones de todo el proyecto.'),
     Opcion('Zoclo de aluminio', 'La tira de abajo de los muebles. Apágalo si no la lleva.', Icons.toggle_on_outlined),
   ]),

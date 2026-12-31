@@ -427,20 +427,11 @@ class Paquete {
   const Paquete(this.id, this.nombre, this.descripcion, this.acabado, this.superiores, this.cierre, this.cubierta, this.zoclo);
 }
 
-bool esBlanco(Acabado a) => a.linea == 'Melam. Blanca' || RegExp(r'\b(Blanc[ao]|White)\b').hasMatch(a.color);
-
-/// Blanco para gabinetes: melamina blanca o MDF, con el blanco más económico de cada línea.
-List<(String, Acabado)> blancos(Modelo m) {
-  final out = <(String, Acabado)>[];
-  for (final (nombre, linea, marca, color) in const [
-    ('Blanco melamina', 'Melam. Blanca', 'BestBoard', 'Blanca de 3/4"'),
-    ('Blanco brillante', 'MDF HG', 'GIZIR', '6010 White de 3/4"'),
-    ('Blanco mate', 'MDF SM', 'GIZIR', 'S010 Super Matte White de 3/4"'),
-  ]) {
-    final mk = m.linea(linea)?.marcas.where((x) => x.nombre == marca && x.colores.contains(color)).firstOrNull;
-    if (mk != null) out.add((nombre, Acabado(linea: linea, marca: marca, color: color)));
-  }
-  return out;
+/// Melamina blanca de BestBoard, la de los gabinetes superiores más comunes.
+Acabado? blancoBestBoard(Modelo m) {
+  const color = 'Blanca de 3/4"';
+  final hay = m.linea('Melam. Blanca')?.marcas.any((x) => x.nombre == 'BestBoard' && x.colores.contains(color)) ?? false;
+  return hay ? Acabado(linea: 'Melam. Blanca', marca: 'BestBoard', color: color) : null;
 }
 
 List<Paquete> paquetes(Modelo m) {
