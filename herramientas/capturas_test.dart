@@ -169,7 +169,7 @@ void main() {
       ),
     );
     await foto('precio', [find.text('PRECIO DE LISTA ANTES DE IVA'), find.text('Total')], margen: 14);
-    await foto('botones', [junto('Precotización PDF para cliente', FilledButton), junto('Desglose y ajustes', Row)], margen: 14);
+    await foto('botones', [junto('Precotización PDF para cliente', FilledButton), find.text('Prompt para imagen')], margen: 24);
 
     // Datos del PDF.
     p
