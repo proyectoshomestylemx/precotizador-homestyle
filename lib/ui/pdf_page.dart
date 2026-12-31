@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../datos/descripcion.dart';
 import '../datos/proyecto.dart';
 import '../datos/repositorio.dart';
-import 'acabado_editor.dart';
+import 'datos_cliente.dart';
 import 'estilo.dart';
 import 'formato.dart';
 import 'pdf.dart';
@@ -107,13 +107,6 @@ class _PdfPageState extends State<PdfPage> {
     }
   }
 
-  Widget _campo(String etiqueta, String valor, ValueChanged<String> alCambiar, {TextInputType? teclado}) => TextFormField(
-    initialValue: valor,
-    keyboardType: teclado,
-    decoration: InputDecoration(labelText: etiqueta),
-    onChanged: (v) => _cambio(() => alCambiar(v.trim())),
-  );
-
   /// Texto que arma la app y se puede cambiar a mano.
   Widget _texto(String etiqueta, TextEditingController c, {required bool aMano, required ValueChanged<String?> poner, required String Function() automatico}) =>
       Column(
@@ -161,9 +154,7 @@ class _PdfPageState extends State<PdfPage> {
               ],
             ),
     );
-    final metodos = {
-      for (final x in ['Por definir', 'Efectivo', 'Transferencia', 'Tarjeta', 'Cheque', p.metodoPago]) x: x,
-    };
+    final campos = CamposCliente(p, _cambio);
     return Scaffold(
       appBar: barraHomeStyle(context, atras: true),
       body: Center(
@@ -186,18 +177,7 @@ class _PdfPageState extends State<PdfPage> {
                 numero: '1',
                 titulo: 'Datos del cliente',
                 subtitulo: 'Lo que dejes vacío sale en blanco.',
-                hijos: [
-                  dos(_campo('Cliente', p.cliente, (v) => p.cliente = v), _campo('Teléfono', p.telefono, (v) => p.telefono = v, teclado: TextInputType.phone)),
-                  dos(_campo('Dirección', p.direccion, (v) => p.direccion = v), _campo('No. de proyecto', p.folio, (v) => p.folio = v)),
-                  dos(
-                    desplegable<String>('Método de pago', p.metodoPago, metodos, (v) => _cambio(() => p.metodoPago = v)),
-                    desplegable<bool>('Requiere factura', p.requiereFactura, const {false: 'No', true: 'Sí'}, (v) => _cambio(() => p.requiereFactura = v)),
-                  ),
-                  desplegable<bool>('Título del documento', p.esCotizacion, const {
-                    false: 'Precotización (precio estimado)',
-                    true: 'Cotización',
-                  }, (v) => _cambio(() => p.esCotizacion = v)),
-                ],
+                hijos: [dos(campos.cliente, campos.telefono), dos(campos.direccion, campos.folio), dos(campos.metodoPago, campos.factura), campos.titulo],
               ),
               Paso(
                 numero: '2',

@@ -107,6 +107,10 @@ const instructivo = <Capitulo>[
     Opcion('Proyecto y Cliente', 'El nombre con el que vas a encontrar la cotización después.'),
     Opcion('Producto', 'Cocina, clóset, centro de entretenimiento, etc. Sale escrito en el PDF.'),
     Opcion('Lugar de instalación', 'Cambia el costo de traslado y viáticos.'),
+    Opcion(
+      'Datos para la precotización',
+      'Teléfono, dirección, No. de proyecto, método de pago, factura y título del documento. Son opcionales y ya salen en el PDF.',
+    ),
     Imagen('nivel', 'Los tres niveles'),
     Opcion('Oro, Platino o Diamante', 'Llenan de un toque el color, el cierre, la cubierta y el zoclo. Después puedes cambiar cualquiera de ellos.'),
     Opcion('Instalación incluida', 'Quita la palomita para ver el precio sin instalación.', Icons.check_box_outlined),
@@ -245,10 +249,7 @@ const instructivo = <Capitulo>[
     Imagen('cubierta', 'La cubierta se mide sola'),
     Opcion('Material', 'Formaica, superficie sólida, cuarzo o sin cubierta.'),
     Opcion('Medida automática', 'Toma el largo de los muros, de la barra y de la isla. Apágala para escribir las medidas tú.', Icons.toggle_on_outlined),
-    Opcion(
-      'Margen extra',
-      'En "Más opciones de cubierta". Suma 30 % al costo de superficie sólida, cuarzo y granito. Puedes cambiarlo en cada cotización.',
-    ),
+    Opcion('Margen extra', 'En "Más opciones de cubierta". Suma 30 % al costo de superficie sólida, cuarzo y granito. Puedes cambiarlo en cada cotización.'),
   ]),
   Capitulo('Paso 5: Extras y accesorios', 'Lambrín, luz, campana, tarja y más', Icons.looks_5_outlined, [
     Imagen('extras', 'Los extras y los accesorios'),
@@ -277,7 +278,7 @@ const instructivo = <Capitulo>[
     ),
     Titulo('Los datos del PDF'),
     Imagen('pdf_datos', 'Lo que se revisa antes de crear el PDF'),
-    Opcion('Datos del cliente', 'Teléfono, dirección, No. de proyecto, método de pago y si requiere factura.'),
+    Opcion('Datos del cliente', 'Los mismos del paso 1. Si los cambias aquí, también cambian allá.'),
     Opcion('Título del documento', 'Precotización si el precio todavía es estimado, o Cotización.'),
     Opcion('Descripción', 'La app la escribe con los colores, jaladeras, cierre y accesorios. Puedes cambiarla o regresar a la automática.'),
     Opcion('Qué no incluye', 'También se escribe sola. Agrega aquí lo que quieras dejar claro.'),

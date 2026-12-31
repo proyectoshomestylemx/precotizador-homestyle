@@ -107,6 +107,7 @@ python3 herramientas/preparar_web.py build/web   # para que abra sin internet y 
 - `lib/motor/tramos.dart` captura por pies lineales y división en módulos
 - `lib/datos/` proyectos guardados y repositorio local
 - `lib/datos/descripcion.dart` descripción y "no incluye" del PDF del cliente (se arman solos; cada cotización puede traer los suyos)
+- `lib/ui/datos_cliente.dart` campos del cliente que comparten "Proyecto y nivel" y la pantalla del PDF
 - `lib/ui/pdf_page.dart` datos del cliente, textos y foto antes de crear el PDF; `lib/ui/pdf.dart` lo dibuja
   con el formato de las cotizaciones de Excel. La foto se guarda aparte de la cotización (`foto_<id>`).
 - `lib/datos/prompt.dart` texto para generar una imagen del proyecto; sin precios ni datos del cliente
