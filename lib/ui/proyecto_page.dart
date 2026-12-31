@@ -743,10 +743,10 @@ class _ProyectoPageState extends State<ProyectoPage> {
           onCambio: (v) => setState(() => _abiertas.poner('paso3', v)),
           numero: '04',
           titulo: 'Cubierta',
-          subtitulo: 'Se cobra a precio de lista, aparte de los muebles.',
+          subtitulo: 'Se cobra aparte de los muebles. Superficie sólida, cuarzo y granito llevan un margen extra.',
           pie: [('Venta de cubierta', dinero(cot.precioCubierta))],
           hijos: [
-            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'cubierta'}),
+            ExtrasEditor(modelo: m, proyecto: p, onCambio: _cambio, partes: const {'cubierta'}, resultado: cot.extras),
           ],
         ),
 

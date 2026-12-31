@@ -245,6 +245,10 @@ const instructivo = <Capitulo>[
     Imagen('cubierta', 'La cubierta se mide sola'),
     Opcion('Material', 'Formaica, superficie sólida, cuarzo o sin cubierta.'),
     Opcion('Medida automática', 'Toma el largo de los muros, de la barra y de la isla. Apágala para escribir las medidas tú.', Icons.toggle_on_outlined),
+    Opcion(
+      'Margen extra',
+      'En "Más opciones de cubierta". Suma 30 % al costo de superficie sólida, cuarzo y granito. Puedes cambiarlo en cada cotización.',
+    ),
   ]),
   Capitulo('Paso 5: Extras y accesorios', 'Lambrín, luz, campana, tarja y más', Icons.looks_5_outlined, [
     Imagen('extras', 'Los extras y los accesorios'),

@@ -307,7 +307,7 @@ class ComposicionPrecio extends StatelessWidget {
     for (final c in cot.conceptos) {
       partes.update(_grupo(c), (v) => v + c.aplicado * f, ifAbsent: () => c.aplicado * f);
     }
-    if (cot.precioCubierta != 0) partes['Cubierta (precio de lista)'] = cot.precioCubierta;
+    if (cot.precioCubierta != 0) partes[cot.extras.margenCubierta > 0 ? 'Cubierta (con margen extra)' : 'Cubierta (precio de lista)'] = cot.precioCubierta;
     if (cot.precioExtrasLista != 0) partes['Extras (precio de lista)'] = cot.precioExtrasLista;
     final orden = partes.entries.where((e) => e.value.abs() > 0.5).toList()..sort((a, b) => b.value.compareTo(a.value));
     final max = orden.isEmpty ? 1.0 : orden.first.value;

@@ -28,6 +28,9 @@ El cálculo replica las fórmulas del **Cotizador 6.68.xlsm** (hojas COT, DCG y 
 5. Cubierta, backsplash, lambrín, iluminación LED, zoclo, repisas y ménsulas se calculan con
    las tarifas del precotizador anterior (Modelo 1.2.5), porque el Excel 6.68 no las tiene.
    Están en `assets/modelo.json` → `extras` y se pueden ajustar ahí.
+   Superficie sólida, cuarzo y granito llevan un **margen extra** sobre el costo calculado de la cubierta
+   (`extras.margenCubierta`, 30 %); se cambia por cotización en "Más opciones de cubierta" (`Cubierta.margen`).
+   No aplica a un importe de proveedor, y las cotizaciones guardadas hasta la 1.0.35 se quedan en 0 %.
    Las **ménsulas** (flotantes, huecas y gruesas) y las **repisas** (tablero de ¾″) se capturan en
    el muro o sueltas, con el botón "Ménsulas o repisas". La ménsula usa la pieza `ME` del Excel
    (forrada por todos lados, 2.5 h) y la repisa el tablero `PA2C` (0.5 h) más soportes L opcionales.
