@@ -56,6 +56,7 @@ class Tramo {
   int entrepanos;
   double? anchoFrente; // parte que se ve, si a un mueble de esquina lo tapa otro (null = todo el ancho)
   int tubos; // tubos para colgar
+  bool sinFondo; // superior sin tablero de atrás (maletero)
   // Estándares de inferiores (censo de proyectos). Los valores por defecto de
   // aquí son los anteriores, para que los proyectos guardados no cambien.
   double anchoCajonera; // ancho de cada cajonera
@@ -102,6 +103,7 @@ class Tramo {
     this.entrepanos = 1,
     this.anchoFrente,
     this.tubos = 0,
+    this.sinFondo = false,
     this.anchoCajonera = 18,
     this.cajones = 3,
     this.puertaAlta = false,
@@ -159,6 +161,7 @@ class Tramo {
     'entrepanos': entrepanos,
     'anchoFrente': anchoFrente,
     'tubos': tubos,
+    'sinFondo': sinFondo,
     'anchoCajonera': anchoCajonera,
     'cajones': cajones,
     'puertaAlta': puertaAlta,
@@ -201,6 +204,7 @@ class Tramo {
     entrepanos: (j['entrepanos'] as num?)?.toInt() ?? 1,
     anchoFrente: (j['anchoFrente'] as num?)?.toDouble(),
     tubos: (j['tubos'] as num?)?.toInt() ?? 0,
+    sinFondo: j['sinFondo'] ?? false,
     anchoCajonera: (j['anchoCajonera'] as num?)?.toDouble() ?? 18,
     cajones: (j['cajones'] as num?)?.toInt() ?? 3,
     puertaAlta: j['puertaAlta'] ?? false,
@@ -541,6 +545,7 @@ Pieza especialDe(Tramo t, Acabado ac) {
     rieles: lento ? t.cajoneras.toDouble() : 0,
     rielesSimples: lento ? 0 : t.cajoneras.toDouble(),
     push: push,
+    trasero: !t.sinFondo,
     descripcion: t.nombre.isEmpty ? '' : t.nombre,
   );
   // Mueble de esquina: el frente de color solo se cobra en lo que se ve, como

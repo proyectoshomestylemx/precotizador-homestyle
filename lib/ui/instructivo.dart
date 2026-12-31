@@ -191,18 +191,26 @@ const instructivo = <Capitulo>[
     Texto('En el paso 2, despliega "Isla, torres y muebles sueltos" y toca "Ménsulas o repisas". Sirve para un proyecto de puras ménsulas.'),
     Consejo('Si una parte de la pared lleva 2 ménsulas y otra parte 3 repisas, agrega un grupo por cada una.'),
   ]),
-  Capitulo('Clóset o walk-in', 'Lineal, en L o en U', Icons.checkroom_outlined, [
+  Capitulo('Clóset o walk-in', 'Lineal, en L, en U o de cuatro paredes', Icons.checkroom_outlined, [
     Texto(
-      'Un clóset no se captura por muros. En el paso 2 despliega "Clóset o walk-in", toca "Clóset lineal", "Clóset en L" o "Clóset en U" y pon el ancho de cada mueble.',
+      'Un clóset no se captura por muros. En el paso 2 despliega "Clóset o walk-in", toca la forma (lineal, en L, en U o "Cuatro paredes") y pon el ancho de cada mueble.',
     ),
-    Opcion('Alto y Fondo', 'Son iguales para todo el clóset. Lo normal es 84 de alto y 21 de fondo.'),
+    Opcion('Alto de pared', 'De piso a techo. Con 100″ o menos, la torre llega hasta el techo: 4″ de zoclo, el mueble y 1″ de vista.'),
+    Opcion(
+      'Poner maletero',
+      'Se activa con paredes de más de 100″. La torre llega a 80″ del piso y arriba va un maletero de 18, 21 o 24″, o de otra medida. Lo que sobra es vista. Si lo apagas, arriba queda abierto.',
+      Icons.toggle_on_outlined,
+    ),
+    Opcion('Profundidad', 'Lo normal es 21. La de arriba es la general; cada mueble puede llevar la suya.'),
+    Opcion('Con respaldo', 'Es el panel de atrás. Empieza apagado.', Icons.toggle_on_outlined),
+    Opcion('Cuatro paredes', 'La pared de la entrada se captura como las demás, con "Puerta de entrada" en su lugar.'),
     Opcion(
       'Qué lleva',
       'Para colgar, doble tubo, entrepaños, cajones abajo, tocador o hueco. La app pone los tubos, cajones y entrepaños normales; puedes cambiarlos.',
     ),
     Opcion('Pared del fondo', 'Solo los muebles entre las esquinas, de izquierda a derecha.'),
     Opcion('Lados', 'Desde la pared del fondo hacia afuera. El primer mueble incluye la esquina: si mide 45 y el fondo es 21, se ven 24.'),
-    Opcion('Los dos lados son iguales', 'En U, captura un solo lado. Apágalo si son distintos.', Icons.toggle_on_outlined),
+    Opcion('Los dos lados son iguales', 'En U y en cuatro paredes, captura un solo lado. Apágalo si son distintos.', Icons.toggle_on_outlined),
     Opcion('Medida de la pared', 'Es opcional. Si la pones, la app avisa si los muebles no caben o si sobra espacio.'),
     Consejo('El espejo y la luz del tocador no vienen incluidos. Agrégalos en el paso 5.'),
   ]),

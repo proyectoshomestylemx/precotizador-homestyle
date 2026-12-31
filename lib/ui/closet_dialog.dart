@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../motor/closet.dart';
@@ -13,6 +15,7 @@ const _colores = {
   TipoMuebleCloset.cajones: Color(0xFFA9D8EE),
   TipoMuebleCloset.tocador: Color(0xFFF4B99A),
   TipoMuebleCloset.hueco: Color(0xFFE9ECEF),
+  TipoMuebleCloset.puerta: Color(0xFFFFFFFF),
 };
 const _tinta = Color(0xFF1B2530);
 
@@ -28,17 +31,23 @@ class CajaPlanta {
 /// Acomoda los muebles vistos desde arriba, con la pared del fondo hasta arriba.
 List<CajaPlanta> plantaCloset(Closet c) {
   final out = <CajaPlanta>[];
-  final f = c.fondo;
-  final x0 = c.forma == 'lineal' ? 0.0 : f;
-  final anchoFondo = c.centro.largo;
+  final x0 = c.forma == 'lineal' ? 0.0 : c.fondoDe(c.izquierdo.muebles.firstOrNull);
+  // Cuatro paredes: el ancho y el largo del cuarto salen de las paredes, o de lo que ocupan los muebles.
+  double mayor(PosicionLado a, PosicionLado b) => [c.ocupado(a), c.ocupado(b), c.paredDe(a), c.paredDe(b)].reduce(math.max);
+  final cuatro = c.forma == '4';
+  final ancho = cuatro ? mayor(PosicionLado.fondo, PosicionLado.frente) : c.ocupado(PosicionLado.fondo);
+  final largo = cuatro ? mayor(PosicionLado.izquierdo, PosicionLado.derecho) : 0.0;
+  final xEntrada = cuatro ? c.fondoDe(c.izquierdo.muebles.lastOrNull) : 0.0;
   c.lados.forEach((p, l) {
     var pos = 0.0;
     for (final (i, m) in l.muebles.indexed) {
       if (m.ancho <= 0) continue;
+      final f = c.fondoDe(m);
       final r = switch (p) {
         PosicionLado.fondo => Rect.fromLTWH(x0 + pos, 0, m.ancho, f),
         PosicionLado.izquierdo => Rect.fromLTWH(0, pos, f, m.ancho),
-        PosicionLado.derecho => Rect.fromLTWH(x0 + anchoFondo, pos, f, m.ancho),
+        PosicionLado.derecho => Rect.fromLTWH(ancho - f, pos, f, m.ancho),
+        PosicionLado.frente => Rect.fromLTWH(xEntrada + pos, largo - f, m.ancho, f),
       };
       out.add(CajaPlanta(p, i, r, m.tipo));
       pos += m.ancho;
@@ -83,7 +92,7 @@ class PlantaCloset extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          '${x.indice + 1}\n${numero(closet.lados[x.lado]!.muebles[x.indice].ancho)}″',
+                          '${x.tipo == TipoMuebleCloset.puerta ? 'Puerta' : x.indice + 1}\n${numero(closet.lados[x.lado]!.muebles[x.indice].ancho)}″',
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: _tinta, fontSize: 12, fontWeight: FontWeight.w700, height: 1.2),
                         ),
@@ -95,6 +104,51 @@ class PlantaCloset extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Corte de piso a techo: zoclo, torre, maletero y vista a escala.
+class CorteCloset extends StatelessWidget {
+  final Closet closet;
+  final double alto;
+  const CorteCloset({super.key, required this.closet, this.alto = 210});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = closet;
+    final m = c.conMaletero ? c.altoMaleteroReal : 0.0;
+    final partes = [
+      if (c.conVista) ('Vista', c.altoVista, const Color(0xFFF4B99A)) else if (c.espacioArriba > 0) ('Abierto', c.espacioArriba, Colors.white),
+      if (m > 0) ('Maletero', m, const Color(0xFFA9D8EE)),
+      ('Torre', c.altoMueble, const Color(0xFFBFE3B0)),
+      ('Zoclo', Closet.zoclo, const Color(0xFFCFD4D9)),
+    ].where((x) => x.$2 > 0).toList();
+    // Las partes delgadas conservan alto para que se lea su medida.
+    const minimo = 17.0;
+    final total = partes.fold(0.0, (a, x) => a + x.$2);
+    final altos = [for (final x in partes) math.max(minimo, alto * x.$2 / total)];
+    final mayor = altos.indexOf(altos.reduce(math.max));
+    altos[mayor] = math.max(minimo, altos[mayor] - (altos.fold(0.0, (a, x) => a + x) - alto));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, x) in partes.indexed)
+          Container(
+            height: altos[i],
+            decoration: BoxDecoration(
+              color: x.$3,
+              border: Border.all(color: _tinta, width: 0.6),
+            ),
+            alignment: Alignment.center,
+            child: FittedBox(
+              child: Text(
+                '${x.$1} ${numero(x.$2)}″',
+                style: const TextStyle(color: _tinta, fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.1),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -137,6 +191,12 @@ class _ClosetEditorState extends State<_ClosetEditor> {
 
   void _c(VoidCallback f) => setState(f);
 
+  /// Al pasar a cuatro paredes, la pared de la entrada empieza con su puerta.
+  void _forma(String v) => _c(() {
+    if (v == '4' && x.frente.muebles.isEmpty) x.frente = Closet.plantilla('4').frente;
+    x.forma = v;
+  });
+
   @override
   void dispose() {
     _nombre.dispose();
@@ -146,7 +206,8 @@ class _ClosetEditorState extends State<_ClosetEditor> {
   Widget _mueble(PosicionLado p, int i) {
     final l = x.lados[p]!;
     final b = l.muebles[i];
-    final esquina = Closet.esLateral(p) && i == 0;
+    final tapado = x.tapado(p, i);
+    final esquina = tapado > 0;
     final auto = x.puertasAuto(x.anchoVista(p, i));
     return Card(
       key: ObjectKey(b),
@@ -179,10 +240,16 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8, top: 4),
-              child: filaCampos([
-                desplegable<TipoMuebleCloset>('Qué lleva', b.tipo, {for (final t in TipoMuebleCloset.values) t: t.titulo}, (v) => _c(() => b.cambiarTipo(v))),
-                CampoNum('Ancho', b.ancho, (v) => _c(() => b.ancho = v), sufijo: 'in'),
-              ]),
+              child: _campos(
+                desplegable<TipoMuebleCloset>('Qué lleva', b.tipo, {
+                  for (final t in TipoMuebleCloset.values)
+                    if (t != TipoMuebleCloset.puerta || x.forma == '4' || b.tipo == t) t: t.titulo,
+                }, (v) => _c(() => b.cambiarTipo(v))),
+                [
+                  CampoNum('Ancho', b.ancho, (v) => _c(() => b.ancho = v), sufijo: 'in'),
+                  if (b.tipo.esMueble) CampoNum('Profundidad', b.fondo ?? x.fondo, (v) => _c(() => b.fondo = v == x.fondo ? null : v), sufijo: 'in'),
+                ],
+              ),
             ),
             if (b.tipo.esTorre)
               Padding(
@@ -205,11 +272,20 @@ class _ClosetEditorState extends State<_ClosetEditor> {
                   desplegable<int>('Cajones', b.cajones, const {0: 'Solo la tapa', 1: '1', 2: '2', 3: '3'}, (v) => _c(() => b.cajones = v)),
                 ]),
               ),
-            if (esquina && x.anchoVista(p, i) > 0)
+            if (x.altoMaleteroReal > 0)
+              SwitchListTile(
+                contentPadding: const EdgeInsets.only(right: 8),
+                dense: true,
+                visualDensity: VisualDensity.compact,
+                title: Text('Maletero arriba de ${numero(b.ancho)}″'),
+                value: b.llevaMaletero,
+                onChanged: (v) => _c(() => b.maletero = v == b.tipo.esMueble ? null : v),
+              ),
+            if (tapado > 0 && x.anchoVista(p, i) > 0)
               Padding(
                 padding: const EdgeInsets.only(right: 8, bottom: 8),
                 child: Text(
-                  'Llega hasta la pared del fondo: ${numero(x.fondo)}″ quedan tapadas y ${numero(x.anchoVista(p, i))}″ a la vista.',
+                  'Llega hasta la esquina: ${numero(tapado)}″ quedan tapadas y ${numero(x.anchoVista(p, i))}″ a la vista.',
                   style: const TextStyle(fontSize: 12.5, color: cTextoSuave),
                 ),
               ),
@@ -221,9 +297,9 @@ class _ClosetEditorState extends State<_ClosetEditor> {
 
   Widget _lado(PosicionLado p) {
     final l = x.lados[p]!;
-    final espejo = p == PosicionLado.izquierdo && x.forma == 'U' && x.simetrico;
+    final espejo = p == PosicionLado.izquierdo && _iguales;
     final s = x.sobra(p);
-    final esq = p == PosicionLado.fondo ? x.esquinas : 0.0;
+    final esq = x.esquinas(p);
     final n = l.muebles.length;
     return _seccion(
       p.name,
@@ -233,6 +309,8 @@ class _ClosetEditorState extends State<_ClosetEditor> {
       ayuda: switch (p) {
         PosicionLado.fondo when x.forma == 'lineal' => 'De izquierda a derecha.',
         PosicionLado.fondo => 'De izquierda a derecha, solo lo que va entre las esquinas. No captures la esquina aquí.',
+        PosicionLado.frente => 'De izquierda a derecha como en el dibujo, solo lo que va entre las esquinas. La puerta también se captura.',
+        _ when x.forma == '4' => 'Desde la pared del fondo hacia la entrada. El primero y el último incluyen su esquina.',
         _ => 'Desde la pared del fondo hacia afuera. El primero incluye la esquina.',
       },
       hijos: [
@@ -246,8 +324,8 @@ class _ClosetEditorState extends State<_ClosetEditor> {
           ),
         ),
         Text(
-          'Ocupa ${pulgadas(x.ocupado(p))} de pared${esq > 0 ? ': ${numero(l.largo)}″ de muebles y ${numero(esq)}″ de ${x.forma == 'U' ? 'las dos esquinas' : 'la esquina'}' : ''}.'
-          '${l.pared <= 0
+          'Ocupa ${pulgadas(x.ocupado(p))} de pared${esq > 0 ? ': ${numero(l.largo)}″ de muebles y ${numero(esq)}″ de ${x.forma == 'L' ? 'la esquina' : 'las dos esquinas'}' : ''}.'
+          '${x.paredDe(p) <= 0
               ? ''
               : s < -0.01
               ? ' Se pasa ${numero(-s)}″.'
@@ -266,7 +344,7 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             value: l.libreInicio,
             onChanged: (v) => _c(() => l.libreInicio = v),
           ),
-        if (!(p == PosicionLado.fondo && x.forma == 'U'))
+        if (x.forma == 'lineal' || x.forma == 'L' || (x.forma == 'U' && p != PosicionLado.fondo))
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
@@ -275,6 +353,96 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             value: l.libreFin,
             onChanged: (v) => _c(() => l.libreFin = v),
           ),
+      ],
+    );
+  }
+
+  /// En el celular el desplegable va en su propio renglón para que se lea completo.
+  Widget _campos(Widget lista, List<Widget> medidas) => MediaQuery.of(context).size.width < 700
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            filaCampos([lista]),
+            filaCampos(medidas),
+          ],
+        )
+      : filaCampos([lista, ...medidas]);
+
+  bool get _iguales => (x.forma == 'U' || x.forma == '4') && x.simetrico;
+
+  Widget _alturas() {
+    final v = x.espacioArriba - x.altoMaleteroReal;
+    return _seccion(
+      'alturas',
+      'Altura y maletero',
+      inicial: true,
+      resumen: x.textoAlturas,
+      hijos: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (x.porPared) ...[SizedBox(width: 104, child: CorteCloset(closet: x)), const SizedBox(width: 14)],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!x.porPared) ...[
+                    const Text('Escribe el alto de la pared y la app calcula la torre y el maletero. Sin ese dato usa el alto que pongas aquí.'),
+                    const SizedBox(height: 10),
+                    CampoNum('Alto de las torres', x.alto, (v) => _c(() => x.alto = v), sufijo: 'in'),
+                  ] else ...[
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Poner maletero'),
+                      subtitle: Text(
+                        !x.puedeMaletero
+                            ? 'Requiere una pared de más de 100″. Con esta, la torre llega hasta el techo.'
+                            : x.maletero
+                            ? 'Se divide igual que los muebles de abajo.'
+                            : 'Arriba de la torre quedan ${numero(x.espacioArriba)}″ abiertos.',
+                      ),
+                      value: x.puedeMaletero && x.maletero,
+                      onChanged: x.puedeMaletero ? (v) => _c(() => x.maletero = v) : null,
+                    ),
+                    if (x.hastaElTecho)
+                      CampoNum('Vista al techo (mínimo 1″)', x.vista, (v) => _c(() => x.vista = v), sufijo: 'in')
+                    else
+                      CampoNum('Torre, desde el piso', x.altoTorre, (v) => _c(() => x.altoTorre = v), sufijo: 'in'),
+                    if (x.puedeMaletero && x.maletero) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final h in Closet.maleterosEstandar)
+                            ChoiceChip(
+                              label: Text('${numero(h)}″'),
+                              selected: x.altoMaleteroReal == h,
+                              onSelected: h > x.maleteroMaximo ? null : (_) => _c(() => x.altoMaletero = h),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      CampoNum('Alto del maletero', x.altoMaletero ?? x.maleteroAuto, (v) => _c(() => x.altoMaletero = v), sufijo: 'in'),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Quedan ${numero(v)}″ de vista al techo.${v > 6 ? ' Para bajarla, sube el alto del maletero (hasta ${numero(x.maleteroMaximo)}″).' : ''}',
+                        style: const TextStyle(fontSize: 12.5, color: cTextoSuave),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text('Maletero con puertas'),
+                        value: x.puertasMaletero,
+                        onChanged: (v) => _c(() => x.puertasMaletero = v),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
@@ -295,12 +463,11 @@ class _ClosetEditorState extends State<_ClosetEditor> {
       ),
       PlantaCloset(closet: x),
       const SizedBox(height: 16),
-      filaCampos([
-        desplegable<String>('Forma', x.forma, const {'lineal': 'Lineal', 'L': 'En L', 'U': 'En U'}, (v) => _c(() => x.forma = v)),
-        CampoNum('Alto', x.alto, (v) => _c(() => x.alto = v), sufijo: 'in'),
-        CampoNum('Fondo', x.fondo, (v) => _c(() => x.fondo = v), sufijo: 'in'),
+      _campos(desplegable<String>('Forma', x.forma, const {'lineal': 'Lineal', 'L': 'En L', 'U': 'En U', '4': 'Cuatro paredes'}, _forma), [
+        CampoNum('Alto de pared', x.altoPared, (v) => _c(() => x.altoPared = v), sufijo: 'in'),
+        CampoNum('Profundidad', x.fondo, (v) => _c(() => x.fondo = v), sufijo: 'in', key: const ValueKey('fondo')),
       ]),
-      if (x.forma == 'U')
+      if (x.forma == 'U' || x.forma == '4')
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Los dos lados son iguales'),
@@ -310,6 +477,14 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             x.simetrico = v;
           }),
         ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Con respaldo (panel de atrás)'),
+        subtitle: const Text('Apagado, los muebles van directo contra la pared. Encendido, es tipo pantry.'),
+        value: x.conFondo,
+        onChanged: (v) => _c(() => x.conFondo = v),
+      ),
+      _alturas(),
       for (final p in x.lados.keys)
         if (!(p == PosicionLado.derecho && x.simetrico)) _lado(p),
       _seccion(
@@ -321,8 +496,7 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             'Ninguno' => 'Sin cierre',
             _ => 'Cierre sencillo',
           },
-          x.conFondo ? 'con tablero de atrás' : 'sin tablero de atrás',
-          x.remate ? 'con remate' : 'sin remate',
+          if (!x.porPared) x.remate ? 'con remate' : 'sin remate',
         ].join(' · '),
         hijos: [
           desplegable<String>('Cierre', x.cierre, const {
@@ -330,20 +504,14 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             'Lento': 'Lento',
             'Ninguno': 'Ninguno',
           }, (v) => _c(() => x.cierre = v)),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Tablero de atrás'),
-            subtitle: const Text('Apágalo si los muebles van directo contra la pared.'),
-            value: x.conFondo,
-            onChanged: (v) => _c(() => x.conFondo = v),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Remate arriba de las torres'),
-            value: x.remate,
-            onChanged: (v) => _c(() => x.remate = v),
-          ),
-          if (x.remate) CampoNum('Alto del remate', x.altoRemate, (v) => _c(() => x.altoRemate = v), sufijo: 'in'),
+          if (!x.porPared)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Remate arriba de las torres'),
+              value: x.remate,
+              onChanged: (v) => _c(() => x.remate = v),
+            ),
+          if (!x.porPared && x.remate) CampoNum('Alto del remate', x.altoRemate, (v) => _c(() => x.altoRemate = v), sufijo: 'in'),
         ],
       ),
       _seccion(
@@ -355,7 +523,7 @@ class _ClosetEditorState extends State<_ClosetEditor> {
             [
               if (x.costados > 0) '${x.costados} ${x.costados == 1 ? 'costado' : 'costados'} a la vista',
               if (x.lados.values.any((l) => l.muebles.any((b) => b.tipo.tubos > 0))) 'tubos para colgar con sus bridas',
-              if (x.remate) 'remate',
+              if (x.conVista) x.porPared ? 'vista al techo' : 'remate',
               'zoclo de aluminio',
             ].join(' · '),
           ),

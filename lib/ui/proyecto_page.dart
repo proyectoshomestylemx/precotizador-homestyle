@@ -913,15 +913,15 @@ class _ProyectoPageState extends State<ProyectoPage> {
       'closets',
       'Clóset o walk-in',
       inicial: p.closets.isNotEmpty || p.producto == 'Closet',
-      ayuda: 'Pones el ancho de cada mueble; la app resta las esquinas y agrega tubos, costados y remate.',
-      resumen: p.closets.isEmpty ? 'Ninguno. Lineal, en L o en U.' : p.closets.map((x) => x.nombre).join(' · '),
+      ayuda: 'Pones el ancho de cada mueble; la app resta las esquinas y agrega tubos, costados, vista y maleteros.',
+      resumen: p.closets.isEmpty ? 'Ninguno. Lineal, en L, en U o de cuatro paredes.' : p.closets.map((x) => x.nombre).join(' · '),
       hijos: [
         for (var i = 0; i < p.closets.length; i++) _closetTile(i, cot),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final (f, t) in const [('lineal', 'Clóset lineal'), ('L', 'Clóset en L'), ('U', 'Clóset en U')])
+            for (final (f, t) in const [('lineal', 'Clóset lineal'), ('L', 'Clóset en L'), ('U', 'Clóset en U'), ('4', 'Cuatro paredes')])
               ActionChip(
                 avatar: const Icon(Icons.checkroom_outlined, size: 18, color: cVerde),
                 label: Text(t),
@@ -937,7 +937,7 @@ class _ProyectoPageState extends State<ProyectoPage> {
 
   Future<void> _agregarCloset(String forma) async {
     final n = p.closets.length + 1;
-    final base = Closet.plantilla(forma)..nombre = n == 1 ? 'Clóset' : 'Clóset $n';
+    final base = Closet.plantilla(forma).estandar()..nombre = n == 1 ? 'Clóset' : 'Clóset $n';
     final cierres = _cierres;
     if (cierres.isNotEmpty) base.cierre = cierres.first;
     final r = await editarCloset(context, base);

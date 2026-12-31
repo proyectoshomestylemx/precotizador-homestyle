@@ -33,7 +33,7 @@ void main() {
       await t.tap(find.text('Clóset en U'));
       await t.pumpAndSettle();
       expect(find.byType(PlantaCloset), findsOneWidget);
-      await t.enterText(find.widgetWithText(TextField, 'Alto'), '90');
+      await t.enterText(find.widgetWithText(TextField, 'Alto de pared'), '90');
       await t.tap(find.text('Desplegar todo').last);
       await t.pump();
       await t.scrollUntilVisible(
@@ -45,7 +45,7 @@ void main() {
       await t.tap(find.text('Guardar'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
-      expect(p.closets.single.alto, 90);
+      expect(p.closets.single.altoMueble, 85);
       expect(p.producto, 'Closet');
       expect(repo.proyectos().single.closets.single.forma, 'U');
       expect(find.byType(PlantaCloset), findsOneWidget);
